@@ -58,6 +58,7 @@ class TempFolderPanel(
         addActionListener { browse() }
     }
     private val barSpace = JProgressBar(0, 1000).apply {
+        // Display only, never a target: the 6px bar is deliberately below click-target floors.
         preferredSize = Dimension(preferredSize.width, 6.px)
     }
     private val lblSpace = JLabel(" ").apply { foreground = muted() }

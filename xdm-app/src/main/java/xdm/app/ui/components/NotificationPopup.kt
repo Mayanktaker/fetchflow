@@ -52,6 +52,9 @@ object NotificationPopup {
     private const val VISIBLE_MS = 6000
     private const val MAX_VISIBLE = 4
 
+    /** Toast auto-dismiss delay from the theme (`XDM.motion.toastMs`), falling back to [VISIBLE_MS]. */
+    private fun toastMs(): Int = UIManager.getInt("XDM.motion.toastMs").takeIf { it > 0 } ?: VISIBLE_MS
+
     /** Newest first: index 0 sits next to the taskbar. */
     private val visible = ArrayList<Popup>()
 
@@ -118,7 +121,7 @@ object NotificationPopup {
 
     private class Popup(title: String, body: String, private val onClick: (() -> Unit)?) {
         val window = JWindow()
-        private val timer = Timer(VISIBLE_MS) { close() }.apply { isRepeats = false }
+        private val timer = Timer(toastMs()) { close() }.apply { isRepeats = false }
 
         init {
             window.type = Window.Type.POPUP // no taskbar button

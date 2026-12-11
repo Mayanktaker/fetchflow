@@ -143,6 +143,7 @@ class DownloadRowPanel(val root: JPanel = JPanel()) {
         val panDetails = JPanel(BorderLayout()).apply { isOpaque = false }
         panDetails.border = ScaledEmptyBorder(0, 0, 0, 10)
         prg = JProgressBar()
+        // Display only, never a target: the 10px bar is deliberately below click-target floors.
         prg.preferredSize = scaledSize(60, 10)
         prg.alignmentY = Component.TOP_ALIGNMENT
         lblProgress = StatusLabel(lblTitle.font.deriveFont(12.0f.px))
