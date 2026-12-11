@@ -51,7 +51,7 @@ class TempFolderPanel(
 ) : JPanel(GridBagLayout()) {
     private val txtFolder = JTextField().apply {
         columns = 30
-        putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        putClientProperty(FlatClientProperties.STYLE, "arc: 12")
     }
     private val btnBrowse = JButton(text("BTN_BROWSE")).apply {
         icon = createIcon(RemixIcon.FOLDER_FILL, 16, AppTheme.listButtonColor)

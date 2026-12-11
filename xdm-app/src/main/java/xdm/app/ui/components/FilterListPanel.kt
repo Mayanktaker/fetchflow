@@ -246,7 +246,7 @@ class FilterListPanel(
 
     /** The small spaced-out uppercase caption above each section, lined up with the row text. */
     private fun sectionLabel(title: String): JLabel = JLabel(title.uppercase()).apply {
-        font = font.deriveFont(Font.BOLD, 9.0f.px).deriveFont(mapOf(TextAttribute.TRACKING to 0.08f))
+        font = font.deriveFont(Font.BOLD, 11.0f.px).deriveFont(mapOf(TextAttribute.TRACKING to 0.08f))
         foreground = AppTheme.sidebarSection
         alignmentX = 0f
         border = ScaledEmptyBorder(0, 18, 8, 10)

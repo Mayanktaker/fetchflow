@@ -93,7 +93,7 @@ class ChecksumPanel(
     // Form page.
     private val txtInput = JTextField().apply {
         columns = 1 // width from the panel, not from a long URL (as in DownloadCompleteWindow)
-        putClientProperty("FlatLaf.style", "arc: 10")
+        putClientProperty("FlatLaf.style", "arc: 12")
         getAccessibleContext().accessibleName = text("CS_INPUT")
         putClientProperty("JTextField.placeholderText", "https://example.com/file.iso.sha256")
         putClientProperty("JTextField.showClearButton", true)

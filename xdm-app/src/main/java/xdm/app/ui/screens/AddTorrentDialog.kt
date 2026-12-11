@@ -97,7 +97,7 @@ import javax.swing.table.DefaultTableCellRenderer
  */
 class AddTorrentDialog(near: Window?, initial: String?) : JFrame() {
     // Rounded like the address fields of the other download dialogs.
-    private val txtSource = JTextField(40).apply { putClientProperty(FlatClientProperties.STYLE, "arc: 10") }
+    private val txtSource = JTextField(40).apply { putClientProperty(FlatClientProperties.STYLE, "arc: 12") }
     private val btnOpen = DestinationPicker.fieldIconButton(RemixIcon.FOLDER_FILL).apply {
         toolTipText = text("TORRENT_OPEN_FILE")
     }

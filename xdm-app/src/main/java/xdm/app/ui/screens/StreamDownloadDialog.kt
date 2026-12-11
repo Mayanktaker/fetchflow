@@ -135,8 +135,8 @@ class StreamDownloadDialog(private val near: Window?) : JFrame() {
         lstFormat.name = "SD_FORMAT"
         cmbAudio.name = "SD_AUDIO"
         // Rounded like the new-download window's fields.
-        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
-        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
+        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
         title = text("SD_TITLE")
         iconImages = windowIconImages
         defaultCloseOperation = DISPOSE_ON_CLOSE
@@ -518,7 +518,7 @@ class StreamDownloadDialog(private val near: Window?) : JFrame() {
     private fun askHeader(title: String, name: String, value: String): Pair<String, String>? {
         val txtName = JTextField(name, 20).apply { this.name = "SD_HEADER_NAME" }
         val txtValue = JTextField(value, 32).apply { this.name = "SD_HEADER_VALUE" }
-        listOf(txtName, txtValue).forEach { it.putClientProperty(FlatClientProperties.STYLE, "arc: 10") }
+        listOf(txtName, txtValue).forEach { it.putClientProperty(FlatClientProperties.STYLE, "arc: 12") }
         val form = JPanel(GridBagLayout())
         fun gbc(x: Int, y: Int, weightX: Double = 0.0) = GridBagConstraints().apply {
             gridx = x; gridy = y; weightx = weightX; anchor = GridBagConstraints.WEST; insets = scaledInsets(4, 4, 4, 4)

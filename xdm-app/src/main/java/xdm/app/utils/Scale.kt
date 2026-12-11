@@ -10,6 +10,10 @@ import javax.swing.border.EmptyBorder
  * Pixel sizes written in the code are for 100%. Where Java2D does the scaling (Windows, macOS,
  * whole-number scales on Linux) FlatLaf's factor is 1 and these return the value unchanged; on a
  * fractional X11 scale (X11UiScale) Java2D stays at 1x and these apply the factor instead.
+ *
+ * Spacing scale: 4, 8, 12, 16, 20, 24 (plus 2/3 only for hairline-adjacent offsets inside a row).
+ * The sidebar's alignment-locked constants (10px list padding + 2px box edge) are the one
+ * documented exception: several surfaces share that math and must move together.
  */
 
 /** This many pixels at 100%, scaled to the current UI scale. */

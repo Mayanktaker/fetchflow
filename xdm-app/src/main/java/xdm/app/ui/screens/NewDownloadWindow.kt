@@ -94,7 +94,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
         contentPane.add(lbAddress, gbcLbAddress)
 
         txtUrl = JTextField()
-        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
         val gbcTxtUrl = GridBagConstraints().apply {
             gridwidth = 4
             insets = scaledInsets(15, 0, 5, 5)
@@ -116,7 +116,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
         contentPane.add(lblFile, gbcLblFile)
 
         txtFileName = JTextField()
-        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
         val gbcTxtFileName = GridBagConstraints().apply {
             gridwidth = 4
             weightx = 1.0

@@ -144,7 +144,7 @@ class BatchDownloadDialog(near: Window?, private val request: BatchRequest) : JF
     private val radioEach = JRadioButton(text("BATCH_MODE_EACH"))
     private val lblName = JLabel(text("BATCH_NAME"))
     private val txtName = JTextField(defaultBatchName(request.pageTitle, request.pageUrl)).apply {
-        putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        putClientProperty(FlatClientProperties.STYLE, "arc: 12")
         columns = 10 // a long page title must not widen the dialog; the row stretches the field
     }
 

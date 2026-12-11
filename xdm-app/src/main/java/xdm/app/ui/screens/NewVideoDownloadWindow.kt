@@ -103,7 +103,7 @@ class NewVideoDownloadWindow : JDialog(null as Window?) {
         }
         contentPane.add(lblFile, gbcLblFile)
 
-        txtFileName = JTextField().apply { putClientProperty(FlatClientProperties.STYLE, "arc: 10") }
+        txtFileName = JTextField().apply { putClientProperty(FlatClientProperties.STYLE, "arc: 12") }
         val gbcTxtFileName = GridBagConstraints().apply {
             gridwidth = 4
             weightx = 1.0

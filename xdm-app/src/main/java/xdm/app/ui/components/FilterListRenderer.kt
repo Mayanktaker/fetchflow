@@ -35,8 +35,7 @@ class FilterListRenderer(private val countOf: (FilterItem) -> Int?) : ListCellRe
     private val count = JLabel().apply {
         font = font.deriveFont(11.0f.px)
     }
-    private val plainFont = label.font.deriveFont(12.5f.px)
-    private val boldFont = plainFont.deriveFont(Font.BOLD)
+    private val plainFont = label.font.deriveFont(13.0f.px)
 
     private val row = PillPanel().apply {
         add(label, BorderLayout.CENTER)
@@ -61,7 +60,7 @@ class FilterListRenderer(private val countOf: (FilterItem) -> Int?) : ListCellRe
         label.apply {
             text = value.text
             icon = if (isSelected) value.selectedIcon else value.icon
-            font = plainFont//if (isSelected) boldFont else plainFont
+            font = plainFont
             foreground = if (isSelected) AppTheme.sidebarSelectedForeground else AppTheme.sidebarForeground
         }
         count.apply {

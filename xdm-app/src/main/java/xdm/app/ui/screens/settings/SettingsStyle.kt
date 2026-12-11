@@ -81,19 +81,25 @@ internal fun settingsStroke(): Color {
     return if (isDark(base)) shift(base, 34) else shift(base, -22)
 }
 
+/** Type ramp at 100% (scaled by `.px`): display 19 bold, body 13, small 12, caption 11 bold. */
+internal fun Font.settingsDisplay(): Font = deriveFont(Font.BOLD, 19.0f.px)
+internal fun Font.settingsBody(): Font = deriveFont(Font.PLAIN, 13.0f.px)
+internal fun Font.settingsSmall(): Font = deriveFont(Font.PLAIN, 12.0f.px)
+internal fun Font.settingsCaption(): Font = deriveFont(Font.BOLD, 11.0f.px)
+
 /** The large bold heading shown at the top of a settings panel. */
 internal fun settingsTitle(text: String): JLabel = JLabel(text).apply {
     alignmentX = Component.LEFT_ALIGNMENT
-    font = font.deriveFont(Font.BOLD, 19.0f.px)
-    border = ScaledEmptyBorder(0, 2, 18, 0)
+    font = font.settingsDisplay()
+    border = ScaledEmptyBorder(0, 4, 16, 0)
 }
 
 /** The small muted caption that sits *outside* and above a card. */
 internal fun settingsSectionLabel(text: String): JLabel = JLabel(text.uppercase()).apply {
     alignmentX = Component.LEFT_ALIGNMENT
-    font = font.deriveFont(Font.BOLD, 11.0f.px)
+    font = font.settingsCaption()
     foreground = settingsMutedColor()
-    border = ScaledEmptyBorder(0, 4, 7, 0)
+    border = ScaledEmptyBorder(0, 4, 8, 0)
 }
 
 /**
@@ -114,7 +120,7 @@ internal fun settingsSection(title: String, vararg rows: JComponent): JComponent
 internal fun settingsCard(vararg rows: JComponent): JComponent {
     val panel = SettingsCard()
     panel.layout = BoxLayout(panel, BoxLayout.Y_AXIS)
-    panel.border = ScaledEmptyBorder(2, 18, 2, 18)
+    panel.border = ScaledEmptyBorder(4, 16, 4, 16)
     rows.forEachIndexed { i, row ->
         row.alignmentX = Component.LEFT_ALIGNMENT
         if (i > 0) panel.add(Hairline())
@@ -139,10 +145,10 @@ internal fun settingsFullRow(title: String?, subtitle: String?, content: JCompon
     FullRow().apply {
         if (title != null) {
             add(labelStack(title, subtitle))
-            add(Box.createRigidArea(scaledSize(0, 9)))
+            add(Box.createRigidArea(scaledSize(0, 8)))
         } else if (subtitle != null) {
             add(settingsDescription(subtitle))
-            add(Box.createRigidArea(scaledSize(0, 9)))
+            add(Box.createRigidArea(scaledSize(0, 8)))
         }
         content.alignmentX = Component.LEFT_ALIGNMENT
         add(content)
@@ -158,7 +164,7 @@ private class FullRow : JPanel() {
         isOpaque = false
         layout = BoxLayout(this, BoxLayout.Y_AXIS)
         alignmentX = Component.LEFT_ALIGNMENT
-        border = ScaledEmptyBorder(13, 0, 13, 0)
+        border = ScaledEmptyBorder(12, 0, 12, 0)
     }
 
     override fun getMaximumSize(): Dimension = Dimension(Int.MAX_VALUE, preferredSize.height)
@@ -170,7 +176,7 @@ private fun labelStack(title: String, subtitle: String?): JComponent = JPanel().
     alignmentX = Component.LEFT_ALIGNMENT
     add(JLabel(title).apply {
         alignmentX = Component.LEFT_ALIGNMENT
-        font = font.deriveFont(Font.PLAIN, 13.0f.px)
+        font = font.settingsBody()
     })
     if (subtitle != null) {
         add(Box.createRigidArea(scaledSize(0, 3)))
@@ -197,7 +203,7 @@ private class WrappingText(text: String) : JTextArea(text) {
         highlighter = null
         border = ScaledEmptyBorder(0, 0, 0, 0)
         alignmentX = Component.LEFT_ALIGNMENT
-        font = UIManager.getFont("Label.font").deriveFont(Font.PLAIN, 12.0f.px)
+        font = UIManager.getFont("Label.font").settingsSmall()
         foreground = settingsMutedColor()
     }
 
@@ -219,7 +225,7 @@ private class WrappingText(text: String) : JTextArea(text) {
 /** A muted footnote, for notes that belong to a whole card rather than one row. */
 internal fun settingsHint(text: String): JLabel = JLabel(text).apply {
     alignmentX = Component.LEFT_ALIGNMENT
-    font = font.deriveFont(Font.PLAIN, 12.0f.px)
+    font = font.settingsSmall()
     foreground = settingsMutedColor()
 }
 
@@ -232,7 +238,7 @@ internal fun settingsLeftAligned(comp: JComponent): JComponent =
     }
 
 /** The gap between two sections. */
-internal fun settingsGap(): Component = Box.createRigidArea(scaledSize(0, 18))
+internal fun settingsGap(): Component = Box.createRigidArea(scaledSize(0, 16))
 
 /** A 1px divider, for lists that build their own rows rather than going through [settingsCard]. */
 internal fun settingsHairline(): JComponent = Hairline()
@@ -418,7 +424,7 @@ private class SettingsRow(left: JComponent, control: JComponent?) : JPanel(Borde
     init {
         isOpaque = false
         alignmentX = Component.LEFT_ALIGNMENT
-        border = ScaledEmptyBorder(11, 0, 11, 0)
+        border = ScaledEmptyBorder(12, 0, 12, 0)
         left.alignmentX = Component.LEFT_ALIGNMENT
         add(left, BorderLayout.CENTER)
         // Centered rather than added directly: EAST stretches to the row's height, which a wrapped
@@ -532,9 +538,9 @@ internal class SettingsOptionGroup<T>(private val options: List<SettingsOption<T
             verticalTextPosition = SwingConstants.BOTTOM
             horizontalAlignment = SwingConstants.CENTER
             iconTextGap = 9
-            border = ScaledEmptyBorder(14, 8, 12, 8)
+            border = ScaledEmptyBorder(12, 8, 12, 8)
             cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-            font = font.deriveFont(Font.PLAIN, 12.0f.px)
+            font = font.settingsSmall()
             icon = createIcon(glyph, 26, settingsMutedColor())
             selectedIcon = createIcon(glyph, 26, settingsAccentColor())
             rolloverIcon = icon

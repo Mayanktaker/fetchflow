@@ -112,7 +112,7 @@ internal class PlaylistPanel(
     private val txtFilter = JTextField().apply {
         columns = 14
         putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, text("VD_PL_FILTER"))
-        putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        putClientProperty(FlatClientProperties.STYLE, "arc: 12")
     }
     private val shown = DefaultListModel<Row>()
     private val list = object : JList<Row>(shown) {
@@ -212,7 +212,7 @@ internal class PlaylistPanel(
         // A link to one video inside the playlist: the video alone is one click away.
         playlist.entryNamedBy(pageUrl)?.let { one ->
             p.add(JPanel(BorderLayout(10.px, 0)).apply {
-                putClientProperty(FlatClientProperties.STYLE, "background: darken(@background,4%); arc: 10")
+                putClientProperty(FlatClientProperties.STYLE, "background: darken(@background,4%); arc: 12")
                 border = ScaledEmptyBorder(6, 10, 6, 6)
                 add(JLabel(text("VD_PL_ONE_VIDEO").format(one.title)), BorderLayout.CENTER)
                 add(JButton(text("VD_PL_ONLY_THIS")).apply { addActionListener { onOnlyVideo(one.url!!) } }, BorderLayout.EAST)

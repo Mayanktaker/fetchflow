@@ -184,7 +184,7 @@ class VideoDownloadDialog(private val near: Window?) : JFrame() {
         val path = JTextField().apply {
             columns = 10
             name = "VD_PATH_${tool.name}"
-            putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+            putClientProperty(FlatClientProperties.STYLE, "arc: 12")
             putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, ExternalTools.managedFile(tool).absolutePath)
         }
         val browse = JButton(text("BTN_BROWSE"))
@@ -247,7 +247,7 @@ class VideoDownloadDialog(private val near: Window?) : JFrame() {
         val panel = JPanel(BorderLayout(10.px, 0)).apply {
             name = "VD_NOTICE"
             isVisible = false
-            putClientProperty(FlatClientProperties.STYLE, "background: darken(@background,4%); arc: 10")
+            putClientProperty(FlatClientProperties.STYLE, "background: darken(@background,4%); arc: 12")
             border = ScaledEmptyBorder(6, 10, 6, 6)
             add(icon, BorderLayout.WEST)
             add(message, BorderLayout.CENTER)
@@ -298,9 +298,9 @@ class VideoDownloadDialog(private val near: Window?) : JFrame() {
     init {
         txtUrl.name = "VD_URL"
         lstChoices.name = "VD_QUALITY"
-        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
-        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
-        txtExtraArgs.putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+        txtUrl.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
+        txtFileName.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
+        txtExtraArgs.putClientProperty(FlatClientProperties.STYLE, "arc: 12")
         title = text("VD_TITLE")
         iconImages = windowIconImages
         defaultCloseOperation = DISPOSE_ON_CLOSE

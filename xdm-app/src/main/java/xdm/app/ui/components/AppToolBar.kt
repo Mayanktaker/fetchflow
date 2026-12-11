@@ -123,7 +123,7 @@ class AppToolBar(
             addActionListener {
                 searchCallback(this.text)
             }
-            putClientProperty(FlatClientProperties.STYLE, "arc: 10")
+            putClientProperty(FlatClientProperties.STYLE, "arc: 12")
             putClientProperty("JTextField.placeholderText", text("SEARCH"))
             putClientProperty(
                 "JTextField.trailingIcon", createIcon(RemixIcon.SEARCH_LINE, 16, AppTheme.listButtonColor)
