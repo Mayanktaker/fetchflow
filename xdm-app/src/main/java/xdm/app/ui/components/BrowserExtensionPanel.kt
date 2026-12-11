@@ -270,7 +270,7 @@ internal class LinkRow(fitText: Boolean = true, private val onCopy: () -> Unit =
         // Filled but borderless: it reads as a value to copy rather than an input.
         putClientProperty(
             FlatClientProperties.STYLE,
-            "arc: 12; borderWidth: 0; focusWidth: 0; innerFocusWidth: 0; innerOutlineWidth: 0"
+            "arc: 12; borderWidth: 0"
         )
     }
 

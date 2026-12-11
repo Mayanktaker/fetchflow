@@ -3,6 +3,7 @@ package xdm.app.ui.components
 
 import xdm.app.utils.ScaledEmptyBorder
 import xdm.app.utils.px
+import java.awt.BasicStroke
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
@@ -56,6 +57,7 @@ class FilterListRenderer(private val countOf: (FilterItem) -> Int?) : ListCellRe
             index == list.getClientProperty(HOVER_INDEX) -> AppTheme.sidebarHover
             else -> null
         }
+        row.focused = cellHasFocus
         label.apply {
             text = value.text
             icon = if (isSelected) value.selectedIcon else value.icon
@@ -71,17 +73,25 @@ class FilterListRenderer(private val countOf: (FilterItem) -> Int?) : ListCellRe
 
     private class PillPanel : JPanel(BorderLayout()) {
         var fill: Color? = null
+        var focused: Boolean = false
 
         init {
             isOpaque = false
         }
 
         override fun paintComponent(g: Graphics) {
-            val c = fill ?: return
+            if (fill == null && !focused) return
             val g2 = g.create() as Graphics2D
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            g2.color = c
-            g2.fillRoundRect(0, 0, width, height, 14.px, 14.px)
+            fill?.let {
+                g2.color = it
+                g2.fillRoundRect(0, 0, width, height, 14.px, 14.px)
+            }
+            if (focused) {
+                g2.color = AppTheme.accent
+                g2.stroke = BasicStroke(1.5f.px)
+                g2.drawRoundRect(1, 1, width - 3, height - 3, 13.px, 13.px)
+            }
             g2.dispose()
         }
     }

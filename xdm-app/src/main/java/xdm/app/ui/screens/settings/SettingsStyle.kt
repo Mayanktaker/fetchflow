@@ -7,6 +7,7 @@ import xdm.app.utils.createIcon
 import xdm.app.utils.px
 import xdm.app.utils.scaledSize
 import xdm.core.CoreConfig
+import java.awt.BasicStroke
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
@@ -19,6 +20,8 @@ import java.awt.GridBagLayout
 import java.awt.GridLayout
 import java.awt.Rectangle
 import java.awt.RenderingHints
+import java.awt.event.FocusAdapter
+import java.awt.event.FocusEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.Box
@@ -319,7 +322,14 @@ internal fun settingsButton(text: String, action: () -> Unit): JButton =
 
 /** A borderless icon-only button, for the per-row actions in the category list. */
 internal fun settingsIconButton(icon: RemixIcon, tooltip: String?, action: () -> Unit): JButton =
-    JButton(createIcon(icon, 17, settingsMutedColor())).apply {
+    SettingsIconButton(icon, tooltip).apply {
+        addActionListener { action() }
+    }
+
+/** Icon button that paints its own accent focus ring, since the borderless style suppresses FlatLaf's. */
+private class SettingsIconButton(icon: RemixIcon, tooltip: String?) :
+    JButton(createIcon(icon, 17, settingsMutedColor())) {
+    init {
         isBorderPainted = false
         isContentAreaFilled = false
         isFocusPainted = false
@@ -330,8 +340,27 @@ internal fun settingsIconButton(icon: RemixIcon, tooltip: String?, action: () ->
         maximumSize = size
         minimumSize = size
         rolloverIcon = createIcon(icon, 17, settingsAccentColor())
-        addActionListener { action() }
+        addFocusListener(object : FocusAdapter() {
+            override fun focusGained(e: FocusEvent?) = repaint()
+            override fun focusLost(e: FocusEvent?) = repaint()
+        })
     }
+
+    override fun paintComponent(g: Graphics) {
+        super.paintComponent(g)
+        if (isFocusOwner) {
+            val g2 = g.create() as Graphics2D
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.color = settingsAccentColor()
+            g2.stroke = BasicStroke(1.5f.px)
+            val inset = 1.5f.px
+            g2.drawRoundRect(
+                inset.toInt(), inset.toInt(), (width - 2 * inset).toInt(), (height - 2 * inset).toInt(), 12.px, 12.px
+            )
+            g2.dispose()
+        }
+    }
+}
 
 /**
  * Base for the settings panels: a vertically stacked panel that stretches to the scroll
@@ -417,12 +446,31 @@ class SettingsToggle : JToggleButton() {
         selectedIcon = createIcon(RemixIcon.TOGGLE_FILL, 26, settingsAccentColor())
         rolloverSelectedIcon = selectedIcon
         // Font glyphs, not ImageIcons, so the look-and-feel cannot derive greyed-out versions.
-        disabledIcon = icon
-        disabledSelectedIcon = createIcon(RemixIcon.TOGGLE_FILL, 26, settingsMutedColor())
+        // Disabled fades the muted glyph instead of reusing the enabled one, so the state reads at a glance.
+        val faded = settingsMutedColor().let { Color(it.red, it.green, it.blue, 100) }
+        disabledIcon = createIcon(RemixIcon.TOGGLE_LINE, 26, faded)
+        disabledSelectedIcon = createIcon(RemixIcon.TOGGLE_FILL, 26, faded)
         val size = scaledSize(30, 28)
         preferredSize = size
         maximumSize = size
         minimumSize = size
+        addFocusListener(object : FocusAdapter() {
+            override fun focusGained(e: FocusEvent?) = repaint()
+            override fun focusLost(e: FocusEvent?) = repaint()
+        })
+    }
+
+    /** Accent ring while focused: the borderless style suppresses FlatLaf's own focus paint. */
+    override fun paintComponent(g: Graphics) {
+        super.paintComponent(g)
+        if (isFocusOwner) {
+            val g2 = g.create() as Graphics2D
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.color = settingsAccentColor()
+            g2.stroke = BasicStroke(1.5f.px)
+            g2.drawRoundRect(1, 1, width - 3, height - 3, 12.px, 12.px)
+            g2.dispose()
+        }
     }
 }
 
@@ -490,6 +538,10 @@ internal class SettingsOptionGroup<T>(private val options: List<SettingsOption<T
             rolloverIcon = icon
             rolloverSelectedIcon = selectedIcon
             addChangeListener { refresh() }
+            addFocusListener(object : FocusAdapter() {
+                override fun focusGained(e: FocusEvent?) = repaint()
+                override fun focusLost(e: FocusEvent?) = repaint()
+            })
             refresh()
         }
 
@@ -508,12 +560,16 @@ internal class SettingsOptionGroup<T>(private val options: List<SettingsOption<T
                 settingsSurface(model.isRollover)
             }
             g2.fillRoundRect(0, 0, width - 1, height - 1, 14.px, 14.px)
+            // Focus gets a heavier accent stroke than the hover hairline, so the two never read alike.
             g2.color = when {
                 isSelected -> accent
-                model.isRollover || isFocusOwner -> settingsStroke()
+                isFocusOwner -> accent
+                model.isRollover -> settingsStroke()
                 else -> settingsSurface()
             }
+            if (isFocusOwner && !isSelected) g2.stroke = BasicStroke(1.5f.px)
             g2.drawRoundRect(0, 0, width - 1, height - 1, 14.px, 14.px)
+            g2.stroke = BasicStroke(1f.px)
             if (isSelected) g2.drawRoundRect(1, 1, width - 3, height - 3, 13.px, 13.px)
             g2.dispose()
             super.paintComponent(g)
