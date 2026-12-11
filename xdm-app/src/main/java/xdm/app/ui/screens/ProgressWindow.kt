@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import xdm.app.AppContext
 import xdm.app.I8N.text
 import xdm.app.ui.components.AppMenuHandler
@@ -258,7 +260,7 @@ class ProgressWindow(val id: Long) : JFrame() {
     val lblFileName = JLabel("---")
     val lblStat = JLabel(text("DWN_TITLE")).apply {
         font = this.font.deriveFont(font.size.toFloat() - 1)
-        foreground = Color.GRAY
+        foreground = AppTheme.listButtonColor
     }
     val lblStat1 = JLabel("---")
     val lblStat2 = JLabel("---")

@@ -501,9 +501,9 @@ class ChecksumPanel(
     companion object {
         private const val PAGE_FORM = "form"
         private const val PAGE_RUN = "run"
-        private val SUCCESS = Color(0x2ECC71)
-        private val ERROR = Color(0xE5534B)
-        private val WARNING = Color(0xE0A100)
+        private val SUCCESS: Color get() = AppTheme.statusSuccess
+        private val ERROR: Color get() = AppTheme.statusError
+        private val WARNING: Color get() = AppTheme.statusWarning
 
         /**
          * The request behind a finished single-URL HTTP download, or null. Checksums are not

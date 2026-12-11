@@ -126,7 +126,7 @@ class AppToolBar(
             putClientProperty(FlatClientProperties.STYLE, "arc: 10")
             putClientProperty("JTextField.placeholderText", text("SEARCH"))
             putClientProperty(
-                "JTextField.trailingIcon", createIcon(RemixIcon.SEARCH_LINE, 16, Color.GRAY)
+                "JTextField.trailingIcon", createIcon(RemixIcon.SEARCH_LINE, 16, AppTheme.listButtonColor)
             )
         }
         val d = txtSearch.preferredSize

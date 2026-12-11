@@ -43,10 +43,16 @@ object AppTheme {
     val listSelectionBackground: Color get() = color("XDM.list.selectionBackground", "Table.selectionInactiveBackground")
     val listHoverBackground: Color get() = color("XDM.list.hoverBackground", "XDM.sidebar.hoverBackground")
     /** Classic list: the subtitle and the row button icons, normally and on the selected row's card. */
-    val listInfoForeground: Color get() = UIManager.getColor("XDM.list.infoForeground") ?: Color.GRAY
-    val listButtonColor: Color get() = Color.GRAY
-    val listSelectedInfoForeground: Color get() = UIManager.getColor("XDM.list.selectedInfoForeground") ?: listInfoForeground
-    val listSelectedButtonColor: Color get() = UIManager.getColor("XDM.list.selectedButtonColor") ?: listButtonColor
+    val listInfoForeground: Color get() = color("XDM.list.infoForeground", "Label.disabledForeground")
+    val listButtonColor: Color get() = color("XDM.list.buttonColor", "Label.disabledForeground")
+    val listSelectedInfoForeground: Color get() = color("XDM.list.selectedInfoForeground", "XDM.list.infoForeground")
+    val listSelectedButtonColor: Color get() = color("XDM.list.selectedButtonColor", "XDM.list.buttonColor")
+
+    /** Shared status glyph colours (success tick, warning, error, folder): one token per meaning. */
+    val statusSuccess: Color get() = color("XDM.status.success", "Actions.Green")
+    val statusWarning: Color get() = color("XDM.status.warning", "Actions.Yellow")
+    val statusError: Color get() = color("XDM.status.error", "Actions.Red")
+    val folderIconColor: Color get() = color("XDM.folderIconColor", "Component.accentColor")
 
     /** Colors of a download row's round icon tile: [background] fill and [glyph] color. */
     data class Tile(val background: Color, val glyph: Color)

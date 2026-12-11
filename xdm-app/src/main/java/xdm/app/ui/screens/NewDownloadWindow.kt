@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import com.formdev.flatlaf.FlatClientProperties
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import xdm.app.AppContext
@@ -127,7 +129,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
         txtFileName.columns = 10
 
         lblFileInfo = JLabel().apply {
-            icon = createIcon(RemixIcon.FILE_FILL, 36, Color.GRAY)
+            icon = createIcon(RemixIcon.FILE_FILL, 36, AppTheme.listButtonColor)
             verticalTextPosition = SwingConstants.BOTTOM
             horizontalTextPosition = SwingConstants.CENTER
             horizontalAlignment = SwingConstants.CENTER
@@ -581,7 +583,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
     /** Picks the file-type glyph, the one the row will show. */
     private fun updateFileIcon() {
         val glyph = CategoryStyle.glyphForFile(txtFileName.text.orEmpty())
-        lblFileInfo.icon = createIcon(glyph, 36, Color.GRAY)
+        lblFileInfo.icon = createIcon(glyph, 36, AppTheme.listButtonColor)
     }
 
     /** The name picks the icon and, for a capture not yet touched, re-runs the category rules. */

@@ -5,28 +5,11 @@ import javax.swing.UIManager
 import xdm.app.utils.RemixIcon
 
 /**
- * Shared palette and file-type glyphs. Vibrant, mid-luminance hues
- * (Tailwind 500-ish) that keep good contrast on both light and dark themes.
- * Used by the sidebar filter list and the main download-list rows so a given
- * category looks identical in both places.
+ * File-type glyphs. Category colours live in the theme (`XDM.category.*`, read through
+ * [AppTheme.categoryColor]) so both tones stay data-driven; this object only maps a file
+ * name to its glyph, which is the same in the sidebar filter list and the download rows.
  */
 object CategoryStyle {
-    val INDIGO = Color(0x63, 0x66, 0xF1)
-    val EMERALD = Color(0x10, 0xB9, 0x81)
-    val AMBER = Color(0xF5, 0x9E, 0x0B)
-    val VIOLET = Color(0x8B, 0x5C, 0xF6)
-    val SKY = Color(0x0E, 0xA5, 0xE9)
-    val ORANGE = Color(0xF9, 0x73, 0x16)
-    val PINK = Color(0xEC, 0x48, 0x99)
-    val RED = Color(0xEF, 0x44, 0x44)
-    val TEAL = Color(0x14, 0xB8, 0xA6)
-
-    // Semantic colors for toolbar / row action icons.
-    val ACCENT = INDIGO            // primary action (new download)
-    val SUCCESS = EMERALD          // resume / play
-    val WARN = AMBER               // pause
-    val DANGER = RED               // delete
-
     /**
      * Theme-aware neutral icon color. Uses the look-and-feel's full-strength
      * label foreground so icons stay crisp and high-contrast on both light and

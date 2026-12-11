@@ -54,7 +54,7 @@ class TempFolderPanel(
         putClientProperty(FlatClientProperties.STYLE, "arc: 10")
     }
     private val btnBrowse = JButton(text("BTN_BROWSE")).apply {
-        icon = createIcon(RemixIcon.FOLDER_FILL, 16, Color.GRAY)
+        icon = createIcon(RemixIcon.FOLDER_FILL, 16, AppTheme.listButtonColor)
         addActionListener { browse() }
     }
     private val barSpace = JProgressBar(0, 1000).apply {
@@ -158,7 +158,7 @@ class TempFolderPanel(
             val used = space.total - space.free
             barSpace.value = (used * 1000 / space.total).toInt()
             val low = VolumeHints.isLow(space.free, needed)
-            barSpace.putClientProperty(FlatClientProperties.STYLE, if (low) "foreground: #E0A100" else null)
+            barSpace.putClientProperty(FlatClientProperties.STYLE, if (low) "foreground: #%06X".format(AppTheme.statusWarning.rgb and 0xFFFFFF) else null)
             lblSpace.text = text("TF_SPACE")
                 .replace("%free%", FormatHelper.formatSize(space.free.toDouble()))
                 .replace("%total%", FormatHelper.formatSize(space.total.toDouble()))
@@ -226,9 +226,9 @@ class TempFolderPanel(
         foreground = UIManager.getColor("Label.foreground")
     }
 
-    private fun muted(): Color = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
+    private fun muted(): Color = UIManager.getColor("Label.disabledForeground") ?: AppTheme.listButtonColor
 
     companion object {
-        private val ERROR = Color(0xE5534B)
+        private val ERROR: Color get() = AppTheme.statusError
     }
 }

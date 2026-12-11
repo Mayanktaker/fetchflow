@@ -106,7 +106,7 @@ abstract class DownloadListBase(final override val filter: MainListViewFilter) :
             horizontalAlignment = SwingConstants.CENTER
             verticalTextPosition = SwingConstants.BOTTOM
             horizontalTextPosition = SwingConstants.CENTER
-            foreground = Color.GRAY
+            foreground = AppTheme.listButtonColor
             border = ScaledEmptyBorder(0, 0, 90, 0)
             font = font.deriveFont(Font.PLAIN, 14.0f.px)
         }

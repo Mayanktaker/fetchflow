@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import com.formdev.flatlaf.FlatClientProperties
 import xdm.app.AppContext
 import xdm.app.I8N.text
@@ -522,7 +524,7 @@ internal class PlaylistPanel(
     /** A tile: checkbox, video icon, the title, and the number, length and size (or why it can't be had). */
     private inner class Tile : JPanel(BorderLayout(10.px, 0)), ListCellRenderer<Row> {
         private val check = JCheckBox().apply { isOpaque = false }
-        private val icon = JLabel(createIcon(RemixIcon.MOVIE_LINE, 32, Color.GRAY))
+        private val icon = JLabel(createIcon(RemixIcon.MOVIE_LINE, 32, AppTheme.listButtonColor))
         private val title = JLabel()
         private val detail = JLabel()
 
@@ -582,7 +584,7 @@ internal class PlaylistPanel(
         YtPlaylistEntry.Unavailable.NO_LINK -> text("VD_PL_UNAVAILABLE")
     }
 
-    private fun muted(): Color = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
+    private fun muted(): Color = UIManager.getColor("Label.disabledForeground") ?: AppTheme.listButtonColor
 
     companion object {
         private val FAILED_COLOR = Color(0xD9, 0x53, 0x4F)

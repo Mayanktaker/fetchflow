@@ -49,7 +49,7 @@ open class BannerPanel(icon: RemixIcon, actionName: String, dismissName: String)
 
         val accent = UIManager.getColor("ProgressBar.foreground") ?: Color(0x3B, 0x82, 0xF6)
         border = CompoundBorder(
-            MatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor") ?: Color.GRAY),
+            MatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor") ?: AppTheme.listButtonColor),
             ScaledEmptyBorder(8, 12, 8, 12)
         )
 
@@ -137,7 +137,7 @@ open class BannerPanel(icon: RemixIcon, actionName: String, dismissName: String)
 /** A small rounded pill label (amber by default), e.g. the "Pre-release" tag on the update banner. */
 class BadgeLabel(text: String = "") : JLabel(text) {
 
-    var badgeColor: Color = Color(0xF5, 0x9E, 0x0B)
+    var badgeColor: Color = AppTheme.statusWarning
 
     init {
         isOpaque = false

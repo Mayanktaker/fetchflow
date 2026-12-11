@@ -1,5 +1,7 @@
 package xdm.app.ui.screens.settings
 
+import xdm.app.ui.components.AppTheme
+
 import com.formdev.flatlaf.FlatClientProperties
 import xdm.app.utils.RemixIcon
 import xdm.app.utils.ScaledEmptyBorder
@@ -55,7 +57,7 @@ internal fun settingsAccentColor(): Color =
 
 internal fun settingsMutedColor(): Color =
     UIManager.getColor("Label.disabledForeground")
-        ?: (UIManager.getColor("Label.foreground") ?: Color.GRAY).let { Color(it.red, it.green, it.blue, 170) }
+        ?: (UIManager.getColor("Label.foreground") ?: AppTheme.listButtonColor).let { Color(it.red, it.green, it.blue, 170) }
 
 /** Base panel color the cards, tiles and hairlines are all derived from. */
 private fun settingsBase(): Color = UIManager.getColor("Panel.background") ?: Color(0x3C, 0x3F, 0x41)

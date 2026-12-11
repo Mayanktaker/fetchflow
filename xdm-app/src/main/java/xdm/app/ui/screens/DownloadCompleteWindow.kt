@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import xdm.app.AppContext
 import xdm.app.I8N.text
 import xdm.app.ui.components.ChecksumWindow
@@ -228,7 +230,7 @@ class DownloadCompleteWindow : JFrame() {
             Toolkit.getDefaultToolkit().systemClipboard
                 .setContents(StringSelection(source.text), null)
             val original = icon
-            icon = createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 16, Color(0x2ECC71))
+            icon = createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 16, AppTheme.statusSuccess)
             Timer(1100) { icon = original }.apply { isRepeats = false }.start()
         }
     }
@@ -323,7 +325,7 @@ class DownloadCompleteWindow : JFrame() {
         // Compact header: icon on the left, title and size stacked beside it.
         val header = Box.createHorizontalBox().apply {
             alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 32, Color(0x2ECC71))))
+            add(JLabel(createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 32, AppTheme.statusSuccess)))
             add(Box.createHorizontalStrut(10.px))
             add(Box.createVerticalBox().apply {
                 add(JLabel(text("CD_TITLE")).apply {

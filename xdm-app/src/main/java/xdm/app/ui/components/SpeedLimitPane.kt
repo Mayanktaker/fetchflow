@@ -205,7 +205,7 @@ class SpeedLimitPane private constructor(
             val arc = 14.px
             g2.color = UIManager.getColor("Panel.background") ?: Color.WHITE
             g2.fillRoundRect(0, 0, width - 1, height - 1, arc, arc)
-            g2.color = UIManager.getColor("Component.borderColor") ?: Color.GRAY
+            g2.color = UIManager.getColor("Component.borderColor") ?: AppTheme.listButtonColor
             g2.stroke = BasicStroke(1f)
             g2.drawRoundRect(0, 0, width - 1, height - 1, arc, arc)
             g2.dispose()

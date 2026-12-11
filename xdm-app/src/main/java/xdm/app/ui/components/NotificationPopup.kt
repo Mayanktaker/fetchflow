@@ -145,7 +145,7 @@ object NotificationPopup {
                 background = UIManager.getColor("Panel.background")
                 // Windows 10 draws no frame or rounding around a popup; Windows 11 adds both (below).
                 border = BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor") ?: Color.GRAY),
+                    BorderFactory.createLineBorder(UIManager.getColor("Component.borderColor") ?: AppTheme.listButtonColor),
                     ScaledEmptyBorder(12, 14, 12, 6),
                 )
                 cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)

@@ -291,6 +291,6 @@ class DestinationPicker(
         private const val COMBO_WIDTH = 320
 
         /** The square gray icon button beside a field (Browse, +), identical for every such button. */
-        fun fieldIconButton(icon: RemixIcon): JButton = JButton(createIcon(icon, 16, Color.GRAY))
+        fun fieldIconButton(icon: RemixIcon): JButton = JButton(createIcon(icon, 16, AppTheme.listButtonColor))
     }
 }

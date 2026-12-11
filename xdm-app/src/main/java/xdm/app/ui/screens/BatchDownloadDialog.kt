@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import com.formdev.flatlaf.FlatClientProperties
 import xdm.app.AppContext
 import xdm.app.BatchRequest
@@ -173,7 +175,7 @@ class BatchDownloadDialog(near: Window?, private val request: BatchRequest) : JF
         isOpaque = false
         border = null
         font = UIManager.getFont("Label.font").let { it.deriveFont(it.size2D - 1f) }
-        foreground = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
+        foreground = UIManager.getColor("Label.disabledForeground") ?: AppTheme.listButtonColor
     }
 
     private val batchMode: Boolean get() = radioBatch.isSelected
@@ -443,7 +445,7 @@ class BatchDownloadDialog(near: Window?, private val request: BatchRequest) : JF
             validateInput()
         }
 
-        val btnBrowse = JButton(createIcon(RemixIcon.FOLDER_FILL, 16, Color.GRAY))
+        val btnBrowse = JButton(createIcon(RemixIcon.FOLDER_FILL, 16, AppTheme.listButtonColor))
         btnBrowse.addActionListener { browse() }
         panel.add(btnBrowse, GridBagConstraints().apply { gridx = 2; gridy = 0 })
 

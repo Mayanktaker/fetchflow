@@ -1,5 +1,7 @@
 package xdm.app.ui.screens
 
+import xdm.app.ui.components.AppTheme
+
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import xdm.app.AppContext
 import xdm.app.I8N.text
@@ -303,7 +305,7 @@ class RefreshLinkWindow(
      */
     fun showRefreshed() {
         lblWaiting.text = text("SUCCESS_REFRESH")
-        lblWaiting.icon = createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 16, Color(0x2ECC71))
+        lblWaiting.icon = createIcon(RemixIcon.CHECKBOX_CIRCLE_FILL, 16, AppTheme.statusSuccess)
         lblWaiting.isVisible = true
         radioBrowser.isSelected = true
         syncMode()
