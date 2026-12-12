@@ -12,7 +12,7 @@
 @define-color accent_foreground #ffffff;
 /* Link text derives from the accent but is stepped toward the surface until it
    clears 4.5:1; ApplyColorScheme rewrites it per scheme (ThemeContrast.LinkTextFor) */
-@define-color link_text #5396e8;
+@define-color link_text #609ee9;
 @define-color row_bg #262626;
 @define-color row_hover #303030;
 @define-color view_bg #232323;

@@ -16,6 +16,7 @@ using Gtk;
 using Translations;
 using XDM.Core;
 using XDM.Core.Downloader;
+using XDM.Core.UI;
 using XDM.Gtk4UI.Utils;
 
 namespace XDM.Gtk4UI.Downloads
@@ -657,15 +658,28 @@ namespace XDM.Gtk4UI.Downloads
                 return;
             }
 
-            // Accent + underline, so the match reads at a glance in either theme
-            var (r, g, b) = Gtk4IconHelper.CurrentAccent();
-            var accent = $"#{r:x2}{g:x2}{b:x2}";
+            // Accent + underline, so the match reads at a glance in either theme.
+            // The ink is stepped from the accent until it clears 4.5:1 on the row
+            // card and hover surfaces instead of painting the raw accent.
+            var accent = ReadableSearchAccent();
             label.SetMarkup(
                 GLib.Markup.EscapeText(value.Substring(0, index)) +
                 $"<span foreground=\"{accent}\" underline=\"single\">" +
                 GLib.Markup.EscapeText(value.Substring(index, query.Length)) +
                 "</span>" +
                 GLib.Markup.EscapeText(value.Substring(index + query.Length)));
+        }
+
+        // Readable accent for inline search markup on the row card/hover surface
+        private static string ReadableSearchAccent()
+        {
+            var (r, g, b) = Gtk4IconHelper.CurrentAccent();
+            var accent = $"#{r:x2}{g:x2}{b:x2}";
+            var dark = Gtk4Theme.IsDarkActive;
+            var index = ColorSchemeTable.ClampSchemeIndex(dark, Config.Instance.ColorScheme);
+            var scheme = ColorSchemeTable.GetScheme(dark, index);
+            return ThemeContrast.LinkTextFor(accent, dark,
+                scheme.CardBackgroundHex, scheme.HoverBackgroundHex);
         }
 
         // Row-local shortcut: open a finished file, or pause/resume the transfer

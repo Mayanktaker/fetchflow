@@ -161,12 +161,16 @@ namespace XDM.Gtk4UI
                 css = ReplaceToken(css, "accent", accentHex);
                 css = ReplaceToken(css, "accent_hover", ThemeContrast.HoverFor(accentHex));
                 css = ReplaceToken(css, "accent_foreground", ThemeContrast.InkFor(accentHex));
-                // Links are text on the view, not a fill: derive ink from every
-                // surface the stylesheet paints so the accent never goes unreadable
+                // Links are text, not a fill: derive ink from the surfaces this
+                // stylesheet controls — view, finished view, row card and hover —
+                // so the accent never goes unreadable on them. Adwaita's own
+                // @card surface (import/export action cards) and the alpha(@accent)
+                // selection tints are not covered by these tokens (known gap).
                 var viewBg = ReadToken(css, "view_bg") ?? scheme.BaseSurfaceHex;
                 var viewFinishedBg = ReadToken(css, "view_finished_bg") ?? scheme.CardBackgroundHex;
                 css = ReplaceToken(css, "link_text", ThemeContrast.LinkTextFor(
-                    accentHex, dark, viewBg, viewFinishedBg, scheme.CardBackgroundHex));
+                    accentHex, dark, viewBg, viewFinishedBg,
+                    scheme.CardBackgroundHex, scheme.HoverBackgroundHex));
                 css = ReplaceToken(css, "row_bg", scheme.CardBackgroundHex);
                 css = ReplaceToken(css, "row_hover", scheme.HoverBackgroundHex);
                 return css;

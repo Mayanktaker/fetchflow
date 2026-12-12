@@ -376,6 +376,20 @@ namespace XDM.Tests
                 + string.Join("\n", failures.Take(20)));
         }
 
+        // A link can sit on the view, the finished view, a row card or a hovered
+        // row. Adwaita's own card surface (@card, used by the import/export
+        // action cards) has no scheme token here, so it is a recorded gap.
+        private static (string Css, Dictionary<string, string> Tokens, List<string> Surfaces) LinkTone(string fileName)
+        {
+            var css = File.ReadAllText(Path.Combine(Gtk4Dir, fileName));
+            var tokens = Tokens(css);
+            var surfaces = new[] { "view_bg", "view_finished_bg", "row_bg", "row_hover" }
+                .Where(tokens.ContainsKey)
+                .Select(t => tokens[t])
+                .ToList();
+            return (css, tokens, surfaces);
+        }
+
         // Links are body text on the view, not a label on a fill: reusing the
         // accent measured 3.19:1 on the default light view and 1.82:1 for the
         // mocha accent, so the ink must be derived from the surface
@@ -393,12 +407,7 @@ namespace XDM.Tests
                 ("gtk4-dark.css", true),
             })
             {
-                var css = File.ReadAllText(Path.Combine(Gtk4Dir, fileName));
-                var tokens = Tokens(css);
-                var surfaces = new[] { "view_bg", "view_finished_bg", "row_bg" }
-                    .Where(tokens.ContainsKey)
-                    .Select(t => tokens[t])
-                    .ToList();
+                var (css, tokens, surfaces) = LinkTone(fileName);
                 Assert.IsTrue(surfaces.Count > 0, $"{fileName}: no view surface tokens");
 
                 // Both stylesheets must declare the token and paint links from it;
@@ -451,6 +460,26 @@ namespace XDM.Tests
             Assert.AreEqual(0, failures.Count,
                 "link ink must be derived from the surface and clear the control floor:\n"
                 + string.Join("\n", failures.Take(20)));
+
+            // Keep-the-accent branch: violet already clears the floor on the light
+            // surfaces, so its hue must survive instead of becoming a neutral
+            var light = LinkTone("gtk4-light.css");
+            var darkTone = LinkTone("gtk4-dark.css");
+            Assert.AreEqual("#7c3aed",
+                ThemeContrast.LinkTextFor("#7c3aed", false, light.Surfaces.ToArray()),
+                "a readable accent must be kept as link ink, not replaced with black or white");
+
+            // One known derivation per tone, so the guard cannot be satisfied by
+            // #000000/#ffffff: the default accent is stepped to these exact hexes
+            var lightAccent = ColorSchemeTable.GetScheme(false, ColorSchemeTable.DefaultLightSchemeIndex).AccentHex;
+            var darkAccent = ColorSchemeTable.GetScheme(true, ColorSchemeTable.DefaultDarkSchemeIndex).AccentHex;
+            Assert.AreEqual("#296ab8", ThemeContrast.LinkTextFor(lightAccent, false, light.Surfaces.ToArray()));
+            Assert.AreEqual("#609ee9", ThemeContrast.LinkTextFor(darkAccent, true, darkTone.Surfaces.ToArray()));
+
+            // The declared static fallbacks must be those same derivations, not a
+            // separate neutral that only clears the floor
+            Assert.AreEqual("#296ab8", light.Tokens.GetValueOrDefault("link_text"));
+            Assert.AreEqual("#609ee9", darkTone.Tokens.GetValueOrDefault("link_text"));
         }
 
         // The muted row meta text is body copy, so it needs the stricter floor on
