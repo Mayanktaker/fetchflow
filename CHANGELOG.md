@@ -11,6 +11,22 @@ For end users: what looks different, what's smoother, what no longer crashes.
 
 ---
 
+## v9.1.24.0 (2026-12-12)
+
+### What's new
+
+- **Readable everywhere:** a full accessibility pass over all three interfaces (GTK 4, GTK 3, Windows) — secondary text that was too faint to read comfortably (download statuses, hints, sidebar counts, settings links) now clears the same readability floor in every colour scheme and on every surface, including hovered and selected rows
+- **Your desktop text size applies:** the app follows your system text-scaling setting instead of fixed small text, and Windows dialogs now use the standard shared text sizes. The title pulse also stops when reduced motion is on
+- **Keyboard-friendly downloads list:** Tab reaches each row's pause/open/delete actions, Tab-in lands on the selected download, clicking an action no longer leaves the buttons stuck open, and footer buttons are full-size click targets
+
+### Bug fixes
+
+- **Windows dark mode: selected downloads are readable again:** selected-row text was dark ink on a dark tint (near-invisible in every dark scheme). Selection now derives a readable ink from its tint, and Windows buttons show a proper keyboard focus ring in both themes
+- **Colour schemes recolour the whole GTK 4 list:** picking a scheme now updates the list surfaces themselves, not just accents — no more half-old colours after a scheme change
+- **Extension installer messages readable:** success/failure lines in the browser-setup window use theme colours that clear the readability floor (were washed-out blue/brown)
+
+---
+
 ## v9.1.23.0 (2026-11-26)
 
 ### What's new
