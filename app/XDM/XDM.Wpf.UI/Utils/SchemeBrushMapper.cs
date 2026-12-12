@@ -27,6 +27,8 @@ namespace XDM.Wpf.UI.Utils
             "CardBorderBrush",
             "HeaderBarBackgroundBrush",
             "BaseSurfaceBrush",
+            "CategoryListBackground",
+            "CategoryMouseOverBackground",
             "CategoryHighlight",
             "ListViewSelectedBackcolor",
             SystemColors.HighlightBrushKey,

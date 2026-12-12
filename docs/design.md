@@ -425,12 +425,13 @@ Scheme hex tokens are single-sourced in `app/XDM/XDM.Core/UI/ColorSchemeTable.cs
 |---|---|---|
 | `AccentHex` | accent CSS variables | `AccentBrush`, `TabSelectionColor`, `ProgressBarForecolor`, `TextFocusedBorder`, `TextMouseOverBorder`, `ButtonFocusedBorder`, `HyperlinkForecolor` |
 | accent luminance | — | `AccentForegroundBrush` (white / `#1A1A1A`, Rec.601 threshold 0.55) |
-| `HoverBackgroundHex` | row hover | `RowHoverBrush`, `ListViewMouseOverBackcolor` |
+| `HoverBackgroundHex` | row hover | `RowHoverBrush`, `ListViewMouseOverBackcolor`, `CategoryMouseOverBackground` |
 | `ActiveBackgroundHex` | row selected | `RowActiveBrush`, `ListViewSelectedBackcolor`, `CategoryHighlight`, `SystemColors.HighlightBrushKey` |
 | `AlternateBackgroundHex` | alternating rows | `RowAlternateBrush` |
 | `CardBackgroundHex` | card / rail surfaces | `CardBackgroundBrush` |
+| `SidebarHex` | GTK 3 sidebar surface (generated CSS) | `CategoryListBackground` |
 
-WPF base neutral skins live in `Themes/DarkTheme.xaml` + `Themes/LightTheme.xaml` (full brush-key parity); control chrome in `Resources/*Styles.xaml` references brushes via `DynamicResource` only, so scheme swaps recolor open windows without restart.
+WPF base neutral skins live in `Themes/DarkTheme.xaml` + `Themes/LightTheme.xaml` (full brush-key parity); control chrome in `Resources/*Styles.xaml` references brushes via `DynamicResource` only, so scheme swaps recolor open windows without restart. The category rail takes `SidebarHex`/`HoverBackgroundHex` from the scheme layer as well, so the light skin's rail is light like the GTK 3 sidebar and its muted normal ink and dark selected ink clear 4.5:1 on every scheme tone (`WpfThemeContrastTests`).
 
 Keyboard focus rings are the one exception to the accent mapping: `ButtonFocusRing` is a static brush per tone (light `#0A6AB6` = 5.05:1, dark `#5AA9E6` = 6.70:1 on the window surface), because the accent-mapped `ButtonFocusedBorder` is too low-contrast to serve as a 1px focus indicator (WCAG 1.4.11 non-text floor is 3:1).
 
@@ -441,7 +442,7 @@ Native GTK 4 stylesheets live in `app/XDM/XDM.Gtk4.UI/theme/` (`gtk4-dark.css` a
 - **Shell:** `AdwApplication` + `AdwApplicationWindow` with an `AdwToolbarView` (top bar `AdwHeaderBar`, content below) and `AdwWindowTitle` carrying the app name with a static `Downloads` subtitle (the active view is named in the content headline, so it is not repeated twice). `AdwApplicationWindow` forbids `SetTitlebar()`, so the toolbar view is mandatory. Window controls come from libadwaita, not hand-built buttons. Requires libadwaita >= 1.4.
 - **Color scheme:** `AdwStyleManager` owns light/dark. An explicit Light/Dark choice forces `ForceLight`/`ForceDark`; Follow System leaves `ColorScheme.Default` and the app re-applies its CSS when the manager's `dark` property changes.
 - **Empty state and About:** `AdwStatusPage` for the empty list and `AdwAboutWindow` for About, both fed from `AppInfo`/`TextResource`. The Legal page receives the repository `LICENSE` as an embedded resource (`SetLicense`) because libadwaita treats the license type and a license body as exclusive and rendered an empty Legal page with the type alone; the type is only used as a fallback when the text is unavailable. Developer names carry no bracketed URL (the Website row already links it), so no stray bracket renders on the Credits page. The same embedded text opens in `LicenseDialog` (Help → License): a monospace, word-wrapped `Gtk.TextView` with Copy and Close in the header.
-- **Display-level CSS Provider:** Applied via `Gtk.CssProvider` per `Gdk.Display` (`Gtk.StyleContext.AddProviderForDisplay`) at priority `GTK_STYLE_PROVIDER_PRIORITY_APPLICATION` (600).
+- **Display-level CSS Provider:** one `Gtk.CssProvider` is created per theme swap and attached with `Gtk.StyleContext.AddProviderForDisplay` at `Gtk4Theme.ProviderPriority` (800, the same value as the GTK 3 `ThemeManager`). That sits above `GTK_STYLE_PROVIDER_PRIORITY_APPLICATION` (600) on purpose, so the app stylesheet still overrides a system theme (Breeze, Mint-Y).
 - **Interface Color Scheme:** `Gtk4Theme.cs` sets the GTK 4 modern property `gtk-interface-color-scheme` to `prefer-dark` or `prefer-light`, avoiding the deprecated `gtk-application-prefer-dark-theme` warning (FF-UI-010) while maintaining a graceful fallback for earlier GTK 4 versions.
 - **System Theme Integrity:** `gtk-theme-name` is intentionally left untouched, preserving system-wide styling on desktop environments such as Breeze (KDE) and Mint-Y (Cinnamon).
 - **Desktop accent (Plasma):** with `Config.MatchSystemAccent` on (default), a Plasma session

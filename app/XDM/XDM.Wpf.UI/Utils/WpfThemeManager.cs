@@ -15,6 +15,8 @@
 //   CardBackgroundBrush   <- CardBackgroundHex     (cards / odd rows)
 //   BaseSurfaceBrush      <- BaseSurfaceHex        (window / page surface)
 //   HeaderBarBackgroundBrush <- HeaderBarHex       (title bar strip)
+//   CategoryListBackground   <- SidebarHex         (category rail surface)
+//   CategoryMouseOverBackground <- HoverBackgroundHex (category rail hover)
 // Existing accent/selection-driven theme keys overridden from scheme tokens so legacy
 // StaticResource/DynamicResource consumers follow the active scheme:
 //   CategoryHighlight, ListViewSelectedBackcolor, SystemColors.HighlightBrushKey  <- ActiveBackgroundHex
@@ -315,6 +317,8 @@ namespace XDM.Wpf.UI.Utils
             targets["CardBackgroundBrush"] = SchemeBrushMapper.ParseColor(scheme.CardBackgroundHex);
             targets["BaseSurfaceBrush"] = SchemeBrushMapper.ParseColor(scheme.BaseSurfaceHex);
             targets["HeaderBarBackgroundBrush"] = SchemeBrushMapper.ParseColor(scheme.HeaderBarHex);
+            targets["CategoryListBackground"] = SchemeBrushMapper.ParseColor(scheme.SidebarHex);
+            targets["CategoryMouseOverBackground"] = targets["RowHoverBrush"];
             targets["CardBorderBrush"] = IsDarkActive ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(255, 226, 232, 240);
             targets["CategoryHighlight"] = targets["RowActiveBrush"];
             targets["ListViewSelectedBackcolor"] = targets["RowActiveBrush"];

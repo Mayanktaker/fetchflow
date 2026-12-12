@@ -2,19 +2,23 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:core="clr-namespace:System;assembly=mscorlib"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="CategoryForegroundNormal" Color="#808080"/>
-    <SolidColorBrush x:Key="CategoryForegroundSelected" Color="White"/>
+    <!-- Category rail: surface + hover come from the scheme layer
+         (SidebarHex / HoverBackgroundHex, see WpfThemeManager), so the ink is the
+         light skin's own muted and dark ink. The old dark-slab rail paired white
+         labels with a pale selected row at 1.2:1. -->
+    <SolidColorBrush x:Key="CategoryForegroundNormal" Color="#5F5F5F"/>
+    <SolidColorBrush x:Key="CategoryForegroundSelected" Color="#1A1A1A"/>
     <SolidColorBrush x:Key="CategoryHighlight" Color="#0A6AB6"/>
-    <SolidColorBrush x:Key="CategoryListBackground" Color="#24292E"/>
-    <SolidColorBrush x:Key="CategoryMouseOverBackground" Color="#2E3338"/>
+    <SolidColorBrush x:Key="CategoryListBackground" Color="#ECECEC"/>
+    <SolidColorBrush x:Key="CategoryMouseOverBackground" Color="#F0F4F9"/>
 
-    <SolidColorBrush x:Key="ButtonBackcolor" Color="White"/>
-    <SolidColorBrush x:Key="ButtonForecolor" Color="Black"/>
+    <SolidColorBrush x:Key="ButtonBackcolor" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonForecolor" Color="#000000"/>
     <SolidColorBrush x:Key="ButtonMouseOverBackcolor" Color="#E6E6E6"/>
     <SolidColorBrush x:Key="ButtonMousePressedBackcolor" Color="#D2D2D2"/>
     <SolidColorBrush x:Key="ButtonDisabledBackcolor" Color="#FBFBFB"/>
     <SolidColorBrush x:Key="ButtonBorder" Color="#E5E5E5"/>
-    <SolidColorBrush x:Key="ButtonFocusedBorder" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="ButtonFocusedBorder" Color="#1E90FF"/>
     <!-- Keyboard focus ring, static per skin: 5.05:1 on the #F3F3F3 window.
          ButtonFocusedBorder is accent-mapped at runtime and only 2.92:1 here. -->
     <SolidColorBrush x:Key="ButtonFocusRing" Color="#0A6AB6"/>
@@ -28,25 +32,25 @@
     <SolidColorBrush x:Key="ToolbarBordercolor" Color="#E5E5E5"/>
 
     <SolidColorBrush x:Key="SearchBorder" Color="#E5E5E5"/>
-    <SolidColorBrush x:Key="SearchBackcolor" Color="White"/>
+    <SolidColorBrush x:Key="SearchBackcolor" Color="#FFFFFF"/>
 
     <SolidColorBrush x:Key="ControlBackcolor" Color="#F3F3F3"/>
     <!--<SolidColorBrush x:Key="ControlBordercolor" Color="#E5E5E5"/>-->
-    <SolidColorBrush x:Key="ControlBordercolor" Color="DarkGray"/>
-    <SolidColorBrush x:Key="ControlForecolor" Color="Black"/>
+    <SolidColorBrush x:Key="ControlBordercolor" Color="#A9A9A9"/>
+    <SolidColorBrush x:Key="ControlForecolor" Color="#000000"/>
 
-    <SolidColorBrush x:Key="TextBackcolor" Color="White"/>
-    <SolidColorBrush x:Key="TextForecolor" Color="Black"/>
-    <SolidColorBrush x:Key="DisabledTextBackcolor" Color="White"/>
-    <SolidColorBrush x:Key="TextMouseOverBorder" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="TextBackcolor" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextForecolor" Color="#000000"/>
+    <SolidColorBrush x:Key="DisabledTextBackcolor" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextMouseOverBorder" Color="#1E90FF"/>
     <SolidColorBrush x:Key="TextBorder" Color="#E5E5E5"/>
-    <SolidColorBrush x:Key="TextFocusedBorder" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="TextFocusedBorder" Color="#1E90FF"/>
 
-    <SolidColorBrush x:Key="ListViewBackcolor" Color="White"/>
+    <SolidColorBrush x:Key="ListViewBackcolor" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="ListViewForecolor" Color="#696969"/>
-    <SolidColorBrush x:Key="ListViewSelectedForecolor" Color="Black"/>
+    <SolidColorBrush x:Key="ListViewSelectedForecolor" Color="#000000"/>
     <SolidColorBrush x:Key="ListViewSelectedBackcolor" Color="#E6E6E6"/>
-    <SolidColorBrush x:Key="ListViewIconForecolor" Color="Silver"/>
+    <SolidColorBrush x:Key="ListViewIconForecolor" Color="#C0C0C0"/>
     <SolidColorBrush x:Key="ListViewMouseOverBackcolor" Color="#F5F5F5"/>
     <SolidColorBrush x:Key="ListViewMouseOverForecolor" Color="#3C3C3C"/>
     <SolidColorBrush x:Key="ListViewHeaderForecolor" Color="#A0A0A0"/>
@@ -54,8 +58,8 @@
     <SolidColorBrush x:Key="ListViewHeaderBackcolor" Color="#0891B2"/>
     <SolidColorBrush x:Key="ListViewHeaderTextBrush" Color="#FFFFFF"/>
 
-    <SolidColorBrush x:Key="StatusbarBackcolor" Color="White"/>
-    <SolidColorBrush x:Key="StatusbarIconcolor" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="StatusbarBackcolor" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="StatusbarIconcolor" Color="#1E90FF"/>
 
     <Thickness x:Key="CategoryListBorderThickness">0</Thickness>
     <Thickness x:Key="MainContentBorderThickness">0,1,0,0</Thickness>
@@ -64,21 +68,21 @@
 
     <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey }" Color="#F3F3F3"/>
     <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey }" Color="#DBE7F7"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey }" Color="Black"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey }" Color="Black"/>
-    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextColorKey }" Color="Black"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey }" Color="#000000"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey }" Color="#000000"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextColorKey }" Color="#000000"/>
 
-    <SolidColorBrush x:Key="NewDownloadTextBoxBackground" Color="White"/>
-    <SolidColorBrush x:Key="HyperlinkForecolor" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="NewDownloadTextBoxBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="HyperlinkForecolor" Color="#1E90FF"/>
 
     <SolidColorBrush x:Key="ScrollBarThumbColorNormal" Color="#ECECEC"/>
     <SolidColorBrush x:Key="ScrollBarThumbColorHot" Color="#E2E2E2"/>
 
     <SolidColorBrush x:Key="ControlDisabledBackcolor" Color="#3C3C3C"/>
-    <SolidColorBrush x:Key="TabSelectionColor" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="TabSelectionColor" Color="#1E90FF"/>
 
     <SolidColorBrush x:Key="ProgressBarBackcolor" Color="#DCDCDC"/>
-    <SolidColorBrush x:Key="ProgressBarForecolor" Color="DodgerBlue"/>
+    <SolidColorBrush x:Key="ProgressBarForecolor" Color="#1E90FF"/>
  
     <!-- Color scheme layer keys: overridden at runtime by WpfThemeManager from ColorSchemeTable -->
     <SolidColorBrush x:Key="AccentBrush" Color="#0891B2"/>

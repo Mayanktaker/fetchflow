@@ -1,10 +1,13 @@
 // © Mayanktaker Computers & Web Development | https://mayanktaker.com
-// Guards the WPF skin's toolbar ink and the button focus affordance.
+// Guards the WPF skin's toolbar ink, the category rail and the button focus affordance.
 //
 // What went wrong and is pinned here:
 //  - the light skin painted enabled toolbar labels/icons in #828282 on the
 //    #F3F3F3 window surface, 3.46:1 — below the 4.5:1 floor every other
 //    frontend already meets,
+//  - the light skin painted a dark #24292E category rail inside the light
+//    window and white labels on its pale selected row, so the rail ignored the
+//    scheme and its selected label measured 1.2:1,
 //  - the implicit Button style set FocusVisualStyle to {x:Null} while its own
 //    ButtonFocusVisual sat unused, so keyboard focus showed only as a 1px
 //    border tint and the focus ring never appeared.
@@ -44,6 +47,9 @@ namespace XDM.Tests
         // The window-local implicit Button style that shadows the app-wide chrome
         private static string MainWindowXaml =>
             Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "MainWindow", "MainWindow.xaml");
+        // The scheme layer that recolors the category rail at runtime
+        private static string ThemeManagerSource =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Utils", "WpfThemeManager.cs");
 
         // The system window surface key the light/dark skins override
         private const string WindowBrushKey = "{x:Static SystemColors.WindowBrushKey }";
@@ -224,6 +230,78 @@ namespace XDM.Tests
 
             Assert.AreEqual(0, failures.Count,
                 "every WPF button must meet the 24px target floor:\n"
+                + string.Join("\n", failures));
+        }
+
+        // D11: the category rail is a scheme surface and its labels must clear the
+        // body-text floor on every scheme tone. The rail used to be a dark slab
+        // (#24292E/#2E3338) inside the light window, painted #808080 normal labels
+        // (3.34:1) and white selected labels on the pale selected row (1.2:1).
+        [TestMethod]
+        public void WpfCategoryRail_FollowsTheSchemeAndStaysReadable()
+        {
+            var failures = new List<string>();
+
+            // The rail keys must exist in both skins and take their colour from the scheme
+            foreach (var file in Directory.GetFiles(ThemeDir, "*Theme.xaml"))
+            {
+                var name = Path.GetFileName(file);
+                var xaml = File.ReadAllText(file);
+                foreach (var key in new[] { "CategoryListBackground", "CategoryMouseOverBackground" })
+                {
+                    if (Resolve(BrushColor(xaml, key)) == null)
+                    {
+                        failures.Add($"{name}: {key} is not a resolvable colour");
+                    }
+                }
+            }
+
+            var manager = File.ReadAllText(ThemeManagerSource);
+            if (!Regex.IsMatch(manager,
+                    @"targets\[""CategoryListBackground""\]\s*=\s*SchemeBrushMapper\.ParseColor\(scheme\.SidebarHex\)"))
+            {
+                failures.Add("WpfThemeManager: CategoryListBackground is not taken from SidebarHex");
+            }
+            if (!Regex.IsMatch(manager,
+                    @"targets\[""CategoryMouseOverBackground""\]\s*=\s*targets\[""RowHoverBrush""\]"))
+            {
+                failures.Add("WpfThemeManager: CategoryMouseOverBackground is not taken from RowHoverBrush");
+            }
+
+            // Ink is static per skin, so it must read on every surface that skin's
+            // schemes can paint: the rail, the selected row and the hovered row
+            foreach (var name in new[] { "DarkTheme.xaml", "LightTheme.xaml" })
+            {
+                var xaml = File.ReadAllText(Path.Combine(ThemeDir, name));
+                var isDark = name.StartsWith("Dark", StringComparison.Ordinal);
+                var normal = Resolve(BrushColor(xaml, "CategoryForegroundNormal"));
+                var selected = Resolve(BrushColor(xaml, "CategoryForegroundSelected"));
+                Assert.IsNotNull(normal, $"{name}: CategoryForegroundNormal is not a resolvable colour");
+                Assert.IsNotNull(selected, $"{name}: CategoryForegroundSelected is not a resolvable colour");
+
+                foreach (var scheme in isDark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes)
+                {
+                    var pairs = new[]
+                    {
+                        ("normal ink", normal, scheme.SidebarHex),
+                        ("selected ink", selected, scheme.ActiveBackgroundHex),
+                        ("hover ink", selected, scheme.HoverBackgroundHex),
+                    };
+                    foreach (var pair in pairs)
+                    {
+                        if (!ThemeContrast.TryContrast(pair.Item2, pair.Item3, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{name}: {pair.Item1} {pair.Item2} on {scheme.DisplayName} "
+                                + $"{pair.Item3} is {ratio:0.00}:1 "
+                                + $"(< {ThemeContrast.MinControlContrast:0.0})");
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "the category rail must follow the scheme and keep its labels readable:\n"
                 + string.Join("\n", failures));
         }
 
