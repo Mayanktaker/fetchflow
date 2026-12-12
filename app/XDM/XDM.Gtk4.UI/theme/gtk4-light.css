@@ -15,6 +15,19 @@
 @define-color view_bg #ececec;
 @define-color view_finished_bg #f8f8f8;
 @define-color meta_text #5f5f5f;
+/* Status and transfer-pill ink: 11px semibold text, so each clears 4.5:1 on the
+   view surface or on the pill tint it is painted on (ThemeContrastTests) */
+@define-color status_active_text #166534;
+@define-color status_ready_text #0369a1;
+@define-color status_idle_text #475569;
+@define-color pill_active_text #5f5f5f;
+@define-color pill_paused_text #92400e;
+@define-color pill_failed_text #b91c1c;
+@define-color pill_downloading_text #1d4ed8;
+/* Pill tints and the row card hairline stay tokens so no rule carries raw hex */
+@define-color pill_paused_tint #f59e0b;
+@define-color pill_failed_tint #dc2626;
+@define-color row_hairline #000000;
 
 /* Active and Complete keep distinct surfaces so the two views read apart */
 listview.download-list {
@@ -34,7 +47,7 @@ listview.download-list > row {
   padding: 6px 8px;
   border-radius: 12px;
   background-color: @row_bg;
-  border: 1px solid alpha(#000000, 0.08);
+  border: 1px solid alpha(@row_hairline, 0.08);
 }
 
 listview.download-list > row:hover {
@@ -69,15 +82,15 @@ listview.download-list > row:selected {
 
 /* Browser-extension connectivity */
 .extension-status-label.ext-active {
-  color: #16a34a;
+  color: @status_active_text;
 }
 
 .extension-status-label.ext-ready {
-  color: #0284c7;
+  color: @status_ready_text;
 }
 
 .extension-status-label.ext-idle {
-  color: #64748b;
+  color: @status_idle_text;
 }
 
 
@@ -201,27 +214,27 @@ list.navigation-sidebar > row:selected:hover,
   padding: 2px 8px;
   border-radius: 999px;
   background-color: alpha(@meta_text, 0.14);
-  color: @meta_text;
+  color: @pill_active_text;
 }
 
 .status-pill.downloading {
   background-color: alpha(@accent, 0.16);
-  color: @accent;
+  color: @pill_downloading_text;
 }
 
 .status-pill.waiting {
   background-color: alpha(@meta_text, 0.14);
-  color: @meta_text;
+  color: @pill_active_text;
 }
 
 .status-pill.stopped {
-  background-color: alpha(#f59e0b, 0.18);
-  color: #b45309;
+  background-color: alpha(@pill_paused_tint, 0.18);
+  color: @pill_paused_text;
 }
 
 .status-pill.failed {
-  background-color: alpha(#dc2626, 0.16);
-  color: #b91c1c;
+  background-color: alpha(@pill_failed_tint, 0.16);
+  color: @pill_failed_text;
 }
 
 /* Live transfer pulse beside the window title */

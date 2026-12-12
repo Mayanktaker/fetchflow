@@ -6,13 +6,17 @@
 //    the field behind it (1.00:1, invisible) after the field was re-tinted,
 //  - accent-filled buttons/rows in the bright schemes paired white labels with
 //    fills as low as 1.67:1, and the bevel gradient's light end made it worse,
-//  - the GTK 4 accent was applied to native controls while the ink stayed white.
+//  - the GTK 4 accent was applied to native controls while the ink stayed white,
+//  - the GTK 4 extension badge and transfer pills painted 11px status text from
+//    raw hex, measuring as low as 2.79:1 on the view surface.
 //
 // The floor is 4.5:1 (WCAG AA body text) for labels painted on a scheme accent:
 // the audit showed 11-14px semibold control text is not large text, so it may
-// not lean on the 3.0:1 large-text exemption. Fields carry the same 4.5:1.
+// not lean on the 3.0:1 large-text exemption. Fields and status/pill ink carry
+// the same 4.5:1.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -61,6 +65,12 @@ namespace XDM.Tests
             new Regex(@"(?<![\w-])color\s*:\s*(#[0-9a-fA-F]{3,8})\s*;");
         private static readonly Regex GradientPattern = new Regex(@"linear-gradient\([^)]*\)");
         private static readonly Regex HexPattern = new Regex(@"#[0-9a-fA-F]{6}");
+        // A rule's text colour, literal or @token, so unresolved ink surfaces
+        private static readonly Regex TextColorPattern =
+            new Regex(@"(?<![\w-])color\s*:\s*([^;]+);");
+        // A translucent fill, so pill ink is measured on the composite it sits on
+        private static readonly Regex AlphaFillPattern =
+            new Regex(@"alpha\(\s*([^,]+?)\s*,\s*([0-9.]+)\s*\)");
 
         // Splits a stylesheet into blocks, with comments removed from selectors
         private static List<Rule> Parse(string css)
@@ -253,6 +263,32 @@ namespace XDM.Tests
             return map;
         }
 
+        // Resolves @token or a literal hex to a hex value; null when neither
+        private static string ResolveColor(string value, Dictionary<string, string> tokens)
+        {
+            var trimmed = (value ?? "").Trim();
+            if (trimmed.StartsWith("@") && tokens.ContainsKey(trimmed.Substring(1)))
+            {
+                return tokens[trimmed.Substring(1)];
+            }
+            return Regex.IsMatch(trimmed, @"^#[0-9a-fA-F]{3,8}$") ? trimmed : null;
+        }
+
+        // Blends a translucent fill over an opaque surface (GTK alpha() semantics)
+        private static string Composite(string fillHex, double alpha, string surfaceHex)
+        {
+            if (!ThemeContrast.TryParseHex(fillHex, out var fr, out var fg, out var fb)
+                || !ThemeContrast.TryParseHex(surfaceHex, out var br, out var bg, out var bb))
+            {
+                return null;
+            }
+            return $"#{Blend(fr, br)}{Blend(fg, bg)}{Blend(fb, bb)}";
+
+            // One channel of the blend, rounded the way GTK composites it
+            string Blend(int fill, int surface) =>
+                ((int)Math.Round(fill * alpha + surface * (1 - alpha))).ToString("x2");
+        }
+
         // Contrast of every resolvable label pair in a token-based stylesheet
         private static List<string> UnreadableTokenPairs(string file, double floor)
         {
@@ -362,6 +398,84 @@ namespace XDM.Tests
 
             Assert.AreEqual(0, failures.Count,
                 "muted row text must clear the body-text floor:\n" + string.Join("\n", failures));
+        }
+
+        // The status/pill ink is 11px semibold control text, so it must clear the
+        // same floor on the list surface or the pill tint it is actually painted on
+        [TestMethod]
+        public void EveryGtk4Theme_StatusTextClearsControlFloor()
+        {
+            var failures = new List<string>();
+
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "*.css"))
+            {
+                var name = Path.GetFileName(file);
+                var css = File.ReadAllText(file);
+                var tokens = Tokens(css);
+                var surfaces = new[] { "view_bg", "view_finished_bg" }
+                    .Where(tokens.ContainsKey)
+                    .Select(token => tokens[token])
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                var row = tokens.ContainsKey("row_bg") ? tokens["row_bg"] : null;
+
+                if (surfaces.Count == 0 || row == null)
+                {
+                    failures.Add($"{name}: status surfaces are not declared as colour tokens");
+                    continue;
+                }
+
+                foreach (var rule in Parse(css))
+                {
+                    var selector = rule.Selectors.FirstOrDefault(s =>
+                        s.StartsWith(".extension-status-label.", StringComparison.Ordinal)
+                        || s == ".status-pill"
+                        || s.StartsWith(".status-pill.", StringComparison.Ordinal));
+                    if (selector == null)
+                    {
+                        continue;
+                    }
+
+                    var inkValue = TextColorPattern.Match(rule.Body).Groups[1].Value;
+                    var ink = ResolveColor(inkValue, tokens);
+                    if (ink == null)
+                    {
+                        failures.Add($"{name}: {selector} text '{inkValue}' is not a declared colour token");
+                        continue;
+                    }
+
+                    // The badge sits on a list surface; a pill sits on its own tint
+                    var fills = surfaces;
+                    if (selector.StartsWith(".status-pill", StringComparison.Ordinal))
+                    {
+                        var tintMatch = AlphaFillPattern.Match(rule.Body);
+                        var tint = tintMatch.Success ? ResolveColor(tintMatch.Groups[1].Value, tokens) : null;
+                        double alpha = 0;
+                        var parsedAlpha = tintMatch.Success && double.TryParse(tintMatch.Groups[2].Value,
+                            NumberStyles.Float, CultureInfo.InvariantCulture, out alpha);
+                        var composite = tint == null || !parsedAlpha ? null : Composite(tint, alpha, row);
+                        if (composite == null)
+                        {
+                            failures.Add($"{name}: {selector} has no resolvable pill fill");
+                            continue;
+                        }
+                        fills = new List<string> { composite };
+                    }
+
+                    foreach (var fill in fills)
+                    {
+                        if (!ThemeContrast.TryContrast(ink, fill, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{name}: {selector} {ink} on {fill} is {ratio:0.00}:1");
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "GTK 4 status and pill text must clear the control-label floor:\n"
+                + string.Join("\n", failures.Take(20)));
         }
 
         // The stored surface tokens must describe the theme files they stand for

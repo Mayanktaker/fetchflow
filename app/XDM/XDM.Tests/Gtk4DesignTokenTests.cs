@@ -1,8 +1,9 @@
 // © Mayanktaker Computers & Web Development | https://mayanktaker.com
-// Guards the GTK 4 stylesheets against the two scales every other frontend is
-// held to: spacing/type from DesignTokens, plus the shared corner-radius list.
-// Off-scale values had drifted in (3px padding, 10px and 10.5px type, a 99px
-// pill) because GTK 4 CSS had no test at all.
+// Guards the GTK 4 stylesheets against the scales every other frontend is held
+// to: spacing/type from DesignTokens, the shared corner-radius list, and colour
+// that must come from a declared token. Off-scale values had drifted in (3px
+// padding, 10px and 10.5px type, a 99px pill) and status/pill text was painted
+// from raw hex, because GTK 4 CSS had no test at all.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -113,6 +114,61 @@ namespace XDM.Tests
             Assert.AreEqual(0, failures.Count,
                 "GTK 4 themes must not define unused colour tokens:\n"
                 + string.Join("\n", failures));
+        }
+
+        // The status and pill ink every badge/pill rule relies on must exist in
+        // both modes under the agreed names, or a tone silently falls back
+        [TestMethod]
+        public void EveryGtk4Theme_DeclaresStatusAndPillTextTokens()
+        {
+            var required = new[]
+            {
+                "status_active_text", "status_ready_text", "status_idle_text",
+                "pill_active_text", "pill_paused_text", "pill_failed_text", "pill_downloading_text",
+            };
+            var failures = new List<string>();
+
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "gtk4-*.css"))
+            {
+                var name = Path.GetFileName(file);
+                var css = StripComments(File.ReadAllText(file));
+                foreach (var token in required)
+                {
+                    if (!Regex.IsMatch(css, @"@define-color\s+" + token + @"\s+#[0-9a-fA-F]{3,8};"))
+                    {
+                        failures.Add($"{name}: @{token} is not declared");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "each GTK 4 theme must declare the shared status and pill ink tokens:\n"
+                + string.Join("\n", failures));
+        }
+
+        // Colour in a rule must come from a declared token, so the contrast guards
+        // can resolve it and a raw hex cannot slip back in unnoticed
+        [TestMethod]
+        public void EveryGtk4Theme_DeclaresEveryRuleColour()
+        {
+            var failures = new List<string>();
+
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "gtk4-*.css"))
+            {
+                var name = Path.GetFileName(file);
+                var css = StripComments(File.ReadAllText(file));
+
+                // Token declarations are the one place a literal colour may live
+                var rulesOnly = Regex.Replace(css, @"@define-color\s+[a-z_]+\s+[^;]+;", "");
+                foreach (Match hex in Regex.Matches(rulesOnly, @"#[0-9a-fA-F]{3,8}"))
+                {
+                    failures.Add($"{name}: raw {hex.Value} colour in a rule");
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "GTK 4 rules must reference declared colour tokens, not raw hex:\n"
+                + string.Join("\n", failures.Take(20)));
         }
 
         // Both modes must expose the same token names, or a scheme will half-apply
