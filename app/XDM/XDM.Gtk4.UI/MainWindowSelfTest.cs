@@ -111,9 +111,43 @@ namespace XDM.Gtk4UI
             Expect(darkHeights.All(h => h is >= 380 and <= 700), "settings heights stay in bounds");
             Gtk4Theme.ApplyFromConfig(Window);
 
+            // D9: .download-name is painted in pt, so raising GTK's font DPI
+            // must grow it; the old px rule stayed pinned at 100% scaling.
+            var gtkSettings = Gtk.Settings.GetDefault();
+            if (gtkSettings != null && gtkSettings.GtkXftDpi > 0)
+            {
+                var baselineDpi = gtkSettings.GtkXftDpi;
+                var baseWidth = MeasureDownloadNameWidth();
+                try
+                {
+                    gtkSettings.GtkXftDpi = (int)(baselineDpi * 1.5);
+                    var scaledWidth = MeasureDownloadNameWidth();
+                    Expect(baseWidth > 0 && scaledWidth >= baseWidth * 1.4,
+                        "download-name type follows the desktop text scale");
+                    Expect(Math.Abs(Gtk4Theme.ReadTextScale()
+                            - baselineDpi * 1.5 / (96.0 * 1024.0)) < 0.01,
+                        "text scale is read from gtk-xft-dpi");
+                }
+                finally
+                {
+                    gtkSettings.GtkXftDpi = baselineDpi;
+                }
+            }
+
             Console.WriteLine("[GTK4 SMOKE] list/theme self-test passed");
         }
 
+
+        // Natural width of the .download-name type probe, measured through the
+        // installed stylesheet at the current gtk-xft-dpi
+        private static int MeasureDownloadNameWidth()
+        {
+            var probe = Gtk.Label.New("FetchFlow text scale probe");
+            probe.AddCssClass("download-name");
+            probe.Measure(Gtk.Orientation.Horizontal, -1, out _, out var natural, out _, out _);
+            probe.Dispose();
+            return natural;
+        }
 
         // Fits every settings page without presenting anything and records heights
         private List<int> FittedHeights(bool dark)

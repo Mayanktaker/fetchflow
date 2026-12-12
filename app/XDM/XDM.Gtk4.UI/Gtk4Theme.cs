@@ -44,6 +44,12 @@ namespace XDM.Gtk4UI
         // Raw Config.ThemeMode value currently applied
         public static int ActiveMode { get; private set; } = ModeFollowSystem;
 
+        // Desktop text scale read from GTK's font DPI: GNOME and KDE push the
+        // user's text-scaling factor into gtk-xft-dpi, and the stylesheets paint
+        // type in pt so GTK resolves it through that DPI. 1.0 is the 96dpi
+        // baseline; exposed for diagnostics and the smoke self-test.
+        internal static double TextScale { get; private set; } = 1.0;
+
         // Scheme index pinned by FETCHFLOW_COLOR_SCHEME for previews and screenshots
         private static int? previewScheme;
 
@@ -228,10 +234,31 @@ namespace XDM.Gtk4UI
                 $"@define-color {token} {value};");
         }
 
+        // Reads gtk-xft-dpi (1024ths of a dot per inch) as a scale over 96dpi,
+        // falling back to 100% when GTK has no font DPI (headless/odd backend)
+        internal static double ReadTextScale()
+        {
+            try
+            {
+                var dpi = Settings.GetDefault()?.GtkXftDpi ?? 0;
+                return dpi > 0 ? dpi / (96.0 * 1024.0) : 1.0;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("GTK 4 text scale unavailable: " + ex.Message);
+                return 1.0;
+            }
+        }
+
         // Loads the mode's stylesheet and swaps the display provider
         private static void Apply(Gdk.Display? display, bool dark)
         {
             IsDarkActive = dark;
+            TextScale = ReadTextScale();
+            if (Math.Abs(TextScale - 1.0) > 0.005)
+            {
+                Console.WriteLine($"GTK 4 text scale {TextScale:0.00}x (type follows it)");
+            }
             if (display == null)
             {
                 return;

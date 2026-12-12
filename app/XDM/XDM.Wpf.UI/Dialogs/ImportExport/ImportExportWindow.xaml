@@ -52,7 +52,7 @@
             <Button Name="BtnExport" Template="{StaticResource CardButtonTemplate}"
                     HorizontalAlignment="Stretch" Click="BtnExport_Click">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="⬆" FontFamily="Segoe UI Symbol" FontSize="26" VerticalAlignment="Center"
+                    <TextBlock Text="⬆" FontFamily="Segoe UI Symbol" FontSize="17" VerticalAlignment="Center"
                                Foreground="{StaticResource ExportGlyphBrush}"/>
                     <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock Name="LblExportTitle" FontSize="12" FontWeight="Bold"
@@ -65,7 +65,7 @@
             <Button Name="BtnImport" Template="{StaticResource CardButtonTemplate}" Margin="0,10,0,0"
                     HorizontalAlignment="Stretch" Click="BtnImport_Click">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="⬇" FontFamily="Segoe UI Symbol" FontSize="26" VerticalAlignment="Center"
+                    <TextBlock Text="⬇" FontFamily="Segoe UI Symbol" FontSize="17" VerticalAlignment="Center"
                                Foreground="{StaticResource ImportGlyphBrush}"/>
                     <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock Name="LblImportTitle" FontSize="12" FontWeight="Bold"

@@ -61,17 +61,17 @@
                         <RowDefinition/>
                     </Grid.RowDefinitions>
                     <Button Name="BtnChrome" Margin="5" Grid.Column="0" Grid.Row="0" Click="BtnChrome_Click"  
-                            Content="Google Chrome" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Google Chrome" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
                     <Button Name="BtnFirefox" Margin="5" Grid.Column="1" Grid.Row="0" Click="BtnFirefox_Click"
-                            Content="Mozilla Firefox" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Mozilla Firefox" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
                     <Button Name="BtnEdge" Margin="5" Grid.Column="0" Grid.Row="1" Click="BtnEdge_Click" 
-                            Content="Microsoft Edge" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Microsoft Edge" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
                     <Button Name="BtnOpera" Margin="5" Grid.Column="1" Grid.Row="1" Click="BtnOpera_Click"
-                            Content="Opera Browser" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Opera Browser" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
                     <Button Name="BtnBrave" Margin="5" Grid.Column="0" Grid.Row="2" Click="BtnBrave_Click"
-                            Content="Brave Browser" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Brave Browser" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
                     <Button Name="BtnVivaldi" Margin="5" Grid.Column="1" Grid.Row="2" Click="BtnVivaldi_Click"
-                            Content="Vivaldi Browser" FontSize="18" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
+                            Content="Vivaldi Browser" FontSize="17" Foreground="{StaticResource ControlForecolor}" Padding="10"/>
 
                 </Grid>
                 <StackPanel Orientation="Horizontal" Grid.Row="3" Grid.ColumnSpan="4" Margin="10,4,10,4">

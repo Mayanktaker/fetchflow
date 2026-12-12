@@ -50,6 +50,26 @@ namespace XDM.Tests
             }
         }
 
+        // Every font-size value, with the unit it was declared in
+        private static IEnumerable<(double Value, string Unit)> FontSizes(string css)
+        {
+            var stripped = StripComments(css);
+            foreach (Match declaration in Regex.Matches(stripped,
+                @"(?<![\w-])font-size\s*:\s*([^;]+);"))
+            {
+                foreach (Match size in Regex.Matches(declaration.Groups[1].Value,
+                    @"(\d+(?:\.\d+)?)(px|pt|rem|em)"))
+                {
+                    yield return (double.Parse(size.Groups[1].Value,
+                            System.Globalization.CultureInfo.InvariantCulture),
+                        size.Groups[2].Value);
+                }
+            }
+        }
+
+        // CSS points back to design-token pixels at the 96dpi baseline (1pt = 4/3px)
+        private static double PointsToPixels(double pt) => pt * 4.0 / 3.0;
+
         // Declarations of one selector's rules, later declarations winning
         private static Dictionary<string, string> RuleProperties(string css, string selector)
         {
@@ -153,11 +173,27 @@ namespace XDM.Tests
                         + string.Join(", ", DesignTokens.Spacing) + ")");
                 }
 
-                foreach (var px in Pixels(css, "font-size")
-                    .Where(px => !type.Contains(px)).Distinct())
+                // D9: type must be painted in pt so gtk-xft-dpi (the desktop's
+                // text-scaling factor) scales it. A px font-size is pinned to
+                // 100%, and any pt value must still land on a TypeScale step at
+                // the 96dpi baseline (1pt = 4/3px), so the scale stays enforced.
+                foreach (var (value, unit) in FontSizes(css))
                 {
-                    failures.Add($"{name}: {px}px is not on the type scale ("
-                        + string.Join(", ", DesignTokens.TypeScale) + ")");
+                    if (unit != "pt")
+                    {
+                        failures.Add($"{name}: font-size {value:0.##}{unit} is an "
+                            + "absolute size that ignores the desktop text scale (use pt)");
+                        continue;
+                    }
+
+                    var px = PointsToPixels(value);
+                    if (Math.Abs(px - Math.Round(px)) > 0.001
+                        || !type.Contains((int)Math.Round(px)))
+                    {
+                        failures.Add($"{name}: {value:0.##}pt is {px:0.##}px at 96dpi, "
+                            + "which is not on the type scale ("
+                            + string.Join(", ", DesignTokens.TypeScale) + ")");
+                    }
                 }
 
                 foreach (var px in Pixels(css, "border-radius")

@@ -490,8 +490,6 @@
           Value="None" />
         <Setter Property="FocusVisualStyle"
           Value="{x:Null}" />
-        <Setter Property="FontFamily"
-          Value="Verdana" />
         <Setter Property="PasswordChar"
           Value="*" />
         <Setter Property="MinWidth"

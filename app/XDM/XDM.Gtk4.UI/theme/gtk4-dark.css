@@ -65,14 +65,17 @@ listview.download-list > row:selected {
   border-color: alpha(@accent, 0.45);
 }
 
+/* Type is painted in pt, not px: GTK resolves points through gtk-xft-dpi, the
+   knob GNOME and KDE turn with the desktop text-scaling factor, so the token
+   steps stay their px size at 100% and grow with the user's setting. */
 /* File name leads; source and destination are deliberately quiet */
 .download-name {
-  font-size: 14px;
+  font-size: 10.5pt;
   font-weight: 600;
 }
 
 .download-meta {
-  font-size: 11px;
+  font-size: 8.25pt;
   color: @meta_text;
 }
 
@@ -188,12 +191,12 @@ list.navigation-sidebar > row:selected:hover,
 }
 
 .view-title {
-  font-size: 16px;
+  font-size: 12pt;
   font-weight: 700;
 }
 
 .view-count {
-  font-size: 12px;
+  font-size: 9pt;
   color: @meta_text;
 }
 
@@ -202,20 +205,20 @@ list.navigation-sidebar > row:selected:hover,
 }
 
 .sidebar-heading {
-  font-size: 11px;
+  font-size: 8.25pt;
   font-weight: 700;
   color: @meta_text;
   margin: 14px 20px 4px;
 }
 
 .sidebar-count {
-  font-size: 11px;
+  font-size: 8.25pt;
   color: @meta_text;
 }
 
 /* Per-row transfer state pill */
 .status-pill {
-  font-size: 11px;
+  font-size: 8.25pt;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -252,7 +255,7 @@ list.navigation-sidebar > row:selected:hover,
 
 .title-pulse {
   color: @accent;
-  font-size: 11px;
+  font-size: 8.25pt;
   margin-left: 2px;
   animation: fetchflow-pulse 1.8s ease-in-out infinite;
 }
@@ -288,7 +291,7 @@ list.navigation-sidebar > row:selected:hover,
 .bottom-bar button label,
 .bottom-bar .caption,
 .bottom-bar .activity-label {
-  font-size: 11px;
+  font-size: 8.25pt;
 }
 
 /* 24px target floor for every footer button */
@@ -333,7 +336,7 @@ list.navigation-sidebar > row:selected .sidebar-count {
 
 /* Row typography: size column and destination path are deliberately quiet */
 .download-size {
-  font-size: 12px;
+  font-size: 9pt;
   color: @meta_text;
 }
 
@@ -352,7 +355,7 @@ progressbar.download-progress progress {
 .license-view,
 .license-view text {
   font-family: monospace;
-  font-size: 11px;
+  font-size: 8.25pt;
 }
 
 /* Section headings inside dialogs */

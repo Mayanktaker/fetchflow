@@ -38,7 +38,10 @@ The scale is enforced, not advisory:
   on the same rule, so a hand-edited theme cannot slip past the generator.
 - `Gtk4DesignTokenTests.EveryGtk4Theme_UsesOnlyScaleSpacingTypeAndRadius` holds the
   GTK 4 stylesheets to the spacing/type scale and the radius list, and fails on an
-  unused or mode-mismatched `@define-color` token.
+  unused or mode-mismatched `@define-color` token. It also rejects a px
+  `font-size`, because only point sizes follow the desktop text scale.
+- `WpfTypeScaleTests` holds every WPF `FontSize` literal to the same array and
+  every named `FontFamily` to the system face or a documented exception.
 - `MainWindow`'s row and button metrics read the named steps
   (`DesignTokens.RowTogglePadding`, `DesignTokens.ButtonContentSpacing`, …) instead
   of carrying literals of their own.
@@ -367,6 +370,30 @@ Font: system font only (Cantarell/Adwaita on GTK, `system-ui, sans-serif` in ext
 These are the only sizes the theme layer may paint: `DesignTokens.TypeScale` holds
 them, and `theme-native.py` plus `Gtk3DesignTokenTests` reject anything else, so a
 "10px dot" or an "18px heading" cannot drift in.
+
+The table stays in device-independent px because that is the design token, but
+the GTK 4 stylesheets paint each step in pt: `11px → 8.25pt`, `12px → 9pt`,
+`14px → 10.5pt`, `16px → 12pt` (exactly 0.75pt per px). GTK resolves point sizes
+through `gtk-xft-dpi`, the value GNOME and KDE derive from the desktop
+text-scaling factor, so the stylesheet grows with the user's setting instead of
+staying pinned at 100%. At the 96dpi baseline the rendered size is unchanged
+(measured: a 10.5pt label and a 14px label both measure 113px wide at 96dpi; at
+144dpi the pt label is 169px and the px label is still 113px). WPF type literals
+are held to the same array by `WpfTypeScaleTests`.
+
+### WPF font exceptions
+
+WPF names two system-installed families outside the UI face. Both are listed
+here because WPF has no generic `monospace`/symbol alias; everything else uses
+the system UI face.
+
+| Site | Family | Why |
+|---|---|---|
+| `ChecksumWindow` hash fields | `Consolas` | hash output is code and must stay column-aligned; Consolas ships with Windows |
+| `ImportExportWindow` arrows | `Segoe UI Symbol` | U+2B06/U+2B07 arrow glyphs that Segoe UI does not carry |
+
+The old Verdana `PasswordBox` style is gone; the control now inherits the system
+UI face like the light skin already did.
 
 ## Rules
 
