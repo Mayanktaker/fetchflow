@@ -15,6 +15,9 @@
     <SolidColorBrush x:Key="ButtonDisabledBackcolor" Color="#FBFBFB"/>
     <SolidColorBrush x:Key="ButtonBorder" Color="#E5E5E5"/>
     <SolidColorBrush x:Key="ButtonFocusedBorder" Color="DodgerBlue"/>
+    <!-- Keyboard focus ring, static per skin: 5.05:1 on the #F3F3F3 window.
+         ButtonFocusedBorder is accent-mapped at runtime and only 2.92:1 here. -->
+    <SolidColorBrush x:Key="ButtonFocusRing" Color="#0A6AB6"/>
     <SolidColorBrush x:Key="ButtonOverBackcolor" Color="#F5F5F5"/>
 
     <!-- 4.5:1 on the #F3F3F3 window surface; #828282 measured 3.46:1 -->

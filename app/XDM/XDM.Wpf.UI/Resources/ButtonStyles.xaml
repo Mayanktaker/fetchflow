@@ -2,13 +2,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Shared implicit Button chrome (both modes) — brushes resolve live via DynamicResource -->
+    <!-- Keyboard focus ring: inset one pixel inside the element so it reads as
+         its own outline, and themed so it clears 3:1 on the window surface -->
     <Style x:Key="ButtonFocusVisual">
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
                     <Rectangle
+                               Margin="1"
                                StrokeThickness="1"
-                               Stroke="{DynamicResource ButtonFocusedBorder}"
+                               Stroke="{DynamicResource ButtonFocusRing}"
                                SnapsToDevicePixels="true"/>
                 </ControlTemplate>
             </Setter.Value>

@@ -12,6 +12,8 @@
 // semibold control labels at 11-14px, which is below the 18.66px-bold / 24px
 // large-text size, so the 3.0:1 exemption does not apply. Body copy on plain
 // surfaces already used 4.5:1, so every readable pair shares one floor now.
+// Non-text indicators such as a keyboard focus ring carry the 3.0:1 floor
+// (WCAG 1.4.11); they are not text and must not be measured as such.
 using System;
 
 namespace XDM.Core.UI
@@ -20,6 +22,8 @@ namespace XDM.Core.UI
     {
         // Minimum contrast for a label painted directly on a scheme accent fill
         public const double MinControlContrast = 4.5;
+        // Minimum contrast for a non-text indicator (focus ring, icon boundary), WCAG 1.4.11
+        public const double MinNonTextContrast = 3.0;
         // How far a hover moves the accent when it can stay on the deeper side
         public const double HoverScale = 0.88;
         // How far the pressed state moves the accent when it can stay deeper

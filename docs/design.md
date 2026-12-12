@@ -405,6 +405,8 @@ Scheme hex tokens are single-sourced in `app/XDM/XDM.Core/UI/ColorSchemeTable.cs
 
 WPF base neutral skins live in `Themes/DarkTheme.xaml` + `Themes/LightTheme.xaml` (full brush-key parity); control chrome in `Resources/*Styles.xaml` references brushes via `DynamicResource` only, so scheme swaps recolor open windows without restart.
 
+Keyboard focus rings are the one exception to the accent mapping: `ButtonFocusRing` is a static brush per tone (light `#0A6AB6` = 5.05:1, dark `#5AA9E6` = 6.70:1 on the window surface), because the accent-mapped `ButtonFocusedBorder` is too low-contrast to serve as a 1px focus indicator (WCAG 1.4.11 non-text floor is 3:1).
+
 ## GTK 4 Native Theming System
 
 Native GTK 4 stylesheets live in `app/XDM/XDM.Gtk4.UI/theme/` (`gtk4-dark.css` and `gtk4-light.css`) and are deployed side-by-side with GTK 3 stylesheets in the `/opt/fetchflow/theme/` directory.

@@ -144,9 +144,20 @@ namespace XDM.Tests
             }
         }
 
+        // First length of a Thickness value ("2" or "2,2"), NaN when unparseable
+        private static double FirstLength(string value)
+        {
+            var parts = value.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length > 0 && double.TryParse(parts[0],
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var length)
+                ? length
+                : double.NaN;
+        }
+
         // The implicit Button style must hand keyboard focus a visible ring
-        // instead of suppressing it, and that ring must be drawn from the
-        // theme's focus border rather than a hardcoded colour
+        // instead of suppressing it, and the ring must clear the 3:1 non-text
+        // floor on the surface it is actually drawn on
         [TestMethod]
         public void WpfButtons_ShowAVisibleKeyboardFocusVisual()
         {
@@ -196,19 +207,27 @@ namespace XDM.Tests
                 @"<Style\s+x:Key=""" + Regex.Escape(key) + @"""[^>]*>(.*?)</Style>",
                 RegexOptions.Singleline);
             Assert.IsTrue(focusStyle.Success, $"focus style '{key}' is not declared");
-            Assert.IsTrue(Regex.IsMatch(focusStyle.Groups[1].Value, @"<Rectangle[^>]*/?>"),
-                $"focus style '{key}' draws no rectangle");
+            var rectangle = Regex.Match(focusStyle.Groups[1].Value, @"<Rectangle\b[^>]*/?>");
+            Assert.IsTrue(rectangle.Success, $"focus style '{key}' draws no rectangle");
 
-            var thickness = Regex.Match(focusStyle.Groups[1].Value,
-                @"StrokeThickness=""([0-9.]+)""");
+            var thickness = Regex.Match(rectangle.Value, @"StrokeThickness=""([0-9.]+)""");
             Assert.IsTrue(thickness.Success, $"focus style '{key}' sets no StrokeThickness");
             Assert.IsTrue(double.TryParse(thickness.Groups[1].Value,
                     System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var width) && width >= 1,
                 $"focus style '{key}' draws a ring thinner than 1px");
 
+            // An inset keeps the ring a distinct outline instead of overlapping the
+            // template's own focused border
+            var margin = Regex.Match(rectangle.Value, @"Margin=""([^""]+)""");
+            var ringProblems = new List<string>();
+            if (!margin.Success || !(FirstLength(margin.Groups[1].Value) > 0))
+            {
+                ringProblems.Add($"focus style '{key}' must inset its rectangle inside the control bounds");
+            }
+
             // One ring colour per theme, so the two skins keep their own contrast
-            var stroke = Regex.Match(focusStyle.Groups[1].Value,
+            var stroke = Regex.Match(rectangle.Value,
                 @"Stroke=""\{DynamicResource\s+([\w]+)\}""");
             Assert.IsTrue(stroke.Success,
                 $"focus style '{key}' must take its stroke from a theme brush, not a fixed colour");
@@ -218,14 +237,28 @@ namespace XDM.Tests
             {
                 var name = Path.GetFileName(file);
                 var theme = File.ReadAllText(file);
-                Assert.IsNotNull(Resolve(BrushColor(theme, strokeKey)),
-                    $"{name}: focus stroke brush '{strokeKey}' is not declared");
-                Assert.IsNotNull(Resolve(BrushColor(theme, "ButtonBackcolor")),
-                    $"{name}: ButtonBackcolor is not declared");
-                Assert.AreNotEqual(BrushColor(theme, "ButtonBackcolor"),
-                    BrushColor(theme, strokeKey),
+                var ring = Resolve(BrushColor(theme, strokeKey));
+                var fill = Resolve(BrushColor(theme, "ButtonBackcolor"));
+                var window = Resolve(BrushColor(theme, WindowBrushKey));
+                Assert.IsNotNull(ring, $"{name}: focus stroke brush '{strokeKey}' is not declared");
+                Assert.IsNotNull(fill, $"{name}: ButtonBackcolor is not declared");
+                Assert.IsNotNull(window, $"{name}: the window surface is not declared");
+
+                // The ring sits just outside the control's border, on the window surface
+                if (!ThemeContrast.TryContrast(ring, window, out var ratio)
+                    || ratio < ThemeContrast.MinNonTextContrast)
+                {
+                    ringProblems.Add($"{name}: focus ring {ring} on window {window} is "
+                        + $"{ratio:0.00}:1 (< {ThemeContrast.MinNonTextContrast:0.0})");
+                }
+
+                Assert.IsFalse(string.Equals(fill, ring, StringComparison.OrdinalIgnoreCase),
                     $"{name}: focus ring colour matches the button fill, so focus is invisible");
             }
+
+            Assert.AreEqual(0, ringProblems.Count,
+                "a focus ring must be inset and clear the 3:1 non-text floor:\n"
+                + string.Join("\n", ringProblems));
         }
     }
 }
