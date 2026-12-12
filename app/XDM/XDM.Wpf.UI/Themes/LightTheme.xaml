@@ -17,7 +17,8 @@
     <SolidColorBrush x:Key="ButtonFocusedBorder" Color="DodgerBlue"/>
     <SolidColorBrush x:Key="ButtonOverBackcolor" Color="#F5F5F5"/>
 
-    <SolidColorBrush x:Key="ToolButtonForecolor" Color="#828282"/>
+    <!-- 4.5:1 on the #F3F3F3 window surface; #828282 measured 3.46:1 -->
+    <SolidColorBrush x:Key="ToolButtonForecolor" Color="#6B6B6B"/>
     <SolidColorBrush x:Key="ToolButtonMouseOverBackcolor" Color="#F5F5F5"/>
     <SolidColorBrush x:Key="ToolButtonMousePressedBackcolor" Color="#F3F3F3"/>
     <SolidColorBrush x:Key="ToolButtonMouseDisabledForecolor" Color="#828282"/>

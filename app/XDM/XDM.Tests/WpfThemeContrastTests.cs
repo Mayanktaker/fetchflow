@@ -1,0 +1,231 @@
+// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+// Guards the WPF skin's toolbar ink and the button focus affordance.
+//
+// What went wrong and is pinned here:
+//  - the light skin painted enabled toolbar labels/icons in #828282 on the
+//    #F3F3F3 window surface, 3.46:1 — below the 4.5:1 floor every other
+//    frontend already meets,
+//  - the implicit Button style set FocusVisualStyle to {x:Null} while its own
+//    ButtonFocusVisual sat unused, so keyboard focus showed only as a 1px
+//    border tint and the focus ring never appeared.
+//
+// The floor is ThemeContrast.MinControlContrast (WCAG AA body text). WPF does
+// not build on Linux, so these are static guards over the shipped XAML; the
+// Windows CI job (xdm-wpf-build.yml) is the build gate.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using XDM.Core.UI;
+
+namespace XDM.Tests
+{
+    [TestClass]
+    public class WpfThemeContrastTests
+    {
+        // Repo root, located by its AGENTS.md marker
+        private static string Root
+        {
+            get
+            {
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
+                    dir = dir.Parent;
+                Assert.IsNotNull(dir, "Could not locate repo root (AGENTS.md)");
+                return dir.FullName;
+            }
+        }
+
+        private static string ThemeDir => Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Themes");
+        private static string ButtonStylesFile =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Resources", "ButtonStyles.xaml");
+
+        // The system window surface key the light/dark skins override
+        private const string WindowBrushKey = "{x:Static SystemColors.WindowBrushKey }";
+
+        // One SolidColorBrush declaration's colour, or null when the key is absent
+        private static string BrushColor(string xaml, string key)
+        {
+            var match = Regex.Match(xaml,
+                @"<SolidColorBrush\s+x:Key=""" + Regex.Escape(key) + @"""\s+Color=""([^""]+)""");
+            return match.Success ? match.Groups[1].Value.Trim() : null;
+        }
+
+        // WPF named colours the skins actually use, mapped to hex
+        private static readonly Dictionary<string, string> NamedColors =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["White"] = "#ffffff",
+                ["Black"] = "#000000",
+                ["DodgerBlue"] = "#1e90ff",
+                ["DarkGray"] = "#a9a9a9",
+                ["Gray"] = "#808080",
+                ["DimGray"] = "#696969",
+                ["Silver"] = "#c0c0c0",
+            };
+
+        // A hex colour or a known named colour, so every declared brush resolves
+        private static string Resolve(string value)
+        {
+            if (value == null)
+            {
+                return null;
+            }
+            if (value.StartsWith("#", StringComparison.Ordinal))
+            {
+                return value;
+            }
+            return NamedColors.TryGetValue(value, out var hex) ? hex : null;
+        }
+
+        // Every toolbar label surface: the window plus the tool button's own states
+        private static readonly string[] ToolLabelSurfaces =
+        {
+            WindowBrushKey, "ToolButtonMouseOverBackcolor", "ToolButtonMousePressedBackcolor",
+        };
+
+        // Enabled toolbar labels and icons sit on the window surface, so they
+        // carry the same 4.5:1 body-text floor as the GTK and extension skins
+        [TestMethod]
+        public void EveryWpfTheme_ToolbarLabelClearsTheContrastFloor()
+        {
+            var failures = new List<string>();
+            foreach (var file in Directory.GetFiles(ThemeDir, "*Theme.xaml"))
+            {
+                var name = Path.GetFileName(file);
+                var xaml = File.ReadAllText(file);
+                var ink = Resolve(BrushColor(xaml, "ToolButtonForecolor"));
+                Assert.IsNotNull(ink, $"{name}: ToolButtonForecolor is not a resolvable colour");
+
+                foreach (var surfaceKey in ToolLabelSurfaces)
+                {
+                    var surface = Resolve(BrushColor(xaml, surfaceKey));
+                    if (surface == null)
+                    {
+                        failures.Add($"{name}: {surfaceKey} is not a resolvable colour");
+                        continue;
+                    }
+                    if (!ThemeContrast.TryContrast(ink, surface, out var ratio)
+                        || ratio < ThemeContrast.MinControlContrast)
+                    {
+                        failures.Add($"{name}: ToolButtonForecolor {ink} on {surface} is "
+                            + $"{ratio:0.00}:1 (< {ThemeContrast.MinControlContrast:0.0})");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "toolbar labels and icons must stay readable on every surface they sit on:\n"
+                + string.Join("\n", failures));
+        }
+
+        // Implicit (unkeyed) Button styles inside one file, so a window-local
+        // style that shadows the app-wide chrome cannot silently drop the ring
+        private static IEnumerable<string> ImplicitButtonStyleBodies(string xaml)
+        {
+            foreach (Match open in Regex.Matches(xaml, @"<Style\b[^>]*>", RegexOptions.Singleline))
+            {
+                var tag = open.Value;
+                if (Regex.IsMatch(tag, @"x:Key\s*="))
+                {
+                    continue;
+                }
+                var target = Regex.Match(tag, @"TargetType=""([^""]+)""").Groups[1].Value;
+                if (!Regex.IsMatch(target, @"(^|\W)Button$"))
+                {
+                    continue;
+                }
+                var end = xaml.IndexOf("</Style>", open.Index, StringComparison.Ordinal);
+                yield return end < 0
+                    ? xaml.Substring(open.Index)
+                    : xaml.Substring(open.Index, end - open.Index);
+            }
+        }
+
+        // The implicit Button style must hand keyboard focus a visible ring
+        // instead of suppressing it, and that ring must be drawn from the
+        // theme's focus border rather than a hardcoded colour
+        [TestMethod]
+        public void WpfButtons_ShowAVisibleKeyboardFocusVisual()
+        {
+            var wpfDir = Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI");
+            var themeDir = ThemeDir;
+            var failures = new List<string>();
+
+            // A window or dialog style that sets {x:Null} wins over the app-wide chrome
+            foreach (var file in Directory.GetFiles(wpfDir, "*.xaml", SearchOption.AllDirectories))
+            {
+                if (string.Equals(Path.GetDirectoryName(file), themeDir, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                var name = Path.Combine(Path.GetFileName(Path.GetDirectoryName(file)), Path.GetFileName(file));
+                foreach (var body in ImplicitButtonStyleBodies(File.ReadAllText(file)))
+                {
+                    var setter = Regex.Match(body,
+                        @"<Setter\s+Property=""FocusVisualStyle""\s+Value=""([^""]+)""");
+                    if (setter.Success && setter.Groups[1].Value.Contains("x:Null", StringComparison.Ordinal))
+                    {
+                        failures.Add($"{name}: the implicit Button style suppresses the focus visual");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "buttons must show a keyboard focus ring:\n" + string.Join("\n", failures));
+
+            // The app-wide chrome is the one that must supply the ring
+            var xaml = File.ReadAllText(ButtonStylesFile);
+            var buttonStyle = ImplicitButtonStyleBodies(xaml).FirstOrDefault();
+            Assert.IsNotNull(buttonStyle, "ButtonStyles.xaml: implicit Button style is missing");
+
+            var focusSetter = Regex.Match(buttonStyle,
+                @"<Setter\s+Property=""FocusVisualStyle""\s+Value=""([^""]+)""");
+            Assert.IsTrue(focusSetter.Success,
+                "the implicit Button style must set FocusVisualStyle");
+
+            var referenced = Regex.Match(focusSetter.Groups[1].Value, @"\{StaticResource\s+([\w]+)\}");
+            Assert.IsTrue(referenced.Success,
+                "FocusVisualStyle must resolve the shared focus style by key");
+            var key = referenced.Groups[1].Value;
+
+            // The shared style itself must draw a ring, not just exist
+            var focusStyle = Regex.Match(xaml,
+                @"<Style\s+x:Key=""" + Regex.Escape(key) + @"""[^>]*>(.*?)</Style>",
+                RegexOptions.Singleline);
+            Assert.IsTrue(focusStyle.Success, $"focus style '{key}' is not declared");
+            Assert.IsTrue(Regex.IsMatch(focusStyle.Groups[1].Value, @"<Rectangle[^>]*/?>"),
+                $"focus style '{key}' draws no rectangle");
+
+            var thickness = Regex.Match(focusStyle.Groups[1].Value,
+                @"StrokeThickness=""([0-9.]+)""");
+            Assert.IsTrue(thickness.Success, $"focus style '{key}' sets no StrokeThickness");
+            Assert.IsTrue(double.TryParse(thickness.Groups[1].Value,
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var width) && width >= 1,
+                $"focus style '{key}' draws a ring thinner than 1px");
+
+            // One ring colour per theme, so the two skins keep their own contrast
+            var stroke = Regex.Match(focusStyle.Groups[1].Value,
+                @"Stroke=""\{DynamicResource\s+([\w]+)\}""");
+            Assert.IsTrue(stroke.Success,
+                $"focus style '{key}' must take its stroke from a theme brush, not a fixed colour");
+            var strokeKey = stroke.Groups[1].Value;
+
+            foreach (var file in Directory.GetFiles(themeDir, "*Theme.xaml"))
+            {
+                var name = Path.GetFileName(file);
+                var theme = File.ReadAllText(file);
+                Assert.IsNotNull(Resolve(BrushColor(theme, strokeKey)),
+                    $"{name}: focus stroke brush '{strokeKey}' is not declared");
+                Assert.IsNotNull(Resolve(BrushColor(theme, "ButtonBackcolor")),
+                    $"{name}: ButtonBackcolor is not declared");
+                Assert.AreNotEqual(BrushColor(theme, "ButtonBackcolor"),
+                    BrushColor(theme, strokeKey),
+                    $"{name}: focus ring colour matches the button fill, so focus is invisible");
+            }
+        }
+    }
+}
