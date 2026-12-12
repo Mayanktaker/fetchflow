@@ -113,25 +113,29 @@ namespace XDM.Gtk4UI
 
             // D9: .download-name is painted in pt, so raising GTK's font DPI
             // must grow it; the old px rule stayed pinned at 100% scaling.
+            // Broadway/Xvfb with no settings.ini reports gtk-xft-dpi as -1, so
+            // seed the 96dpi baseline rather than skipping the only runtime check.
             var gtkSettings = Gtk.Settings.GetDefault();
-            if (gtkSettings != null && gtkSettings.GtkXftDpi > 0)
+            Expect(gtkSettings != null, "GTK settings are available");
+            var originalDpi = gtkSettings!.GtkXftDpi;
+            var baselineDpi = originalDpi > 0 ? originalDpi : 96 * 1024;
+            try
             {
-                var baselineDpi = gtkSettings.GtkXftDpi;
+                gtkSettings.GtkXftDpi = baselineDpi;
                 var baseWidth = MeasureDownloadNameWidth();
-                try
-                {
-                    gtkSettings.GtkXftDpi = (int)(baselineDpi * 1.5);
-                    var scaledWidth = MeasureDownloadNameWidth();
-                    Expect(baseWidth > 0 && scaledWidth >= baseWidth * 1.4,
-                        "download-name type follows the desktop text scale");
-                    Expect(Math.Abs(Gtk4Theme.ReadTextScale()
-                            - baselineDpi * 1.5 / (96.0 * 1024.0)) < 0.01,
-                        "text scale is read from gtk-xft-dpi");
-                }
-                finally
-                {
-                    gtkSettings.GtkXftDpi = baselineDpi;
-                }
+                gtkSettings.GtkXftDpi = (int)(baselineDpi * 1.5);
+                var scaledWidth = MeasureDownloadNameWidth();
+                Expect(baseWidth > 0 && scaledWidth >= baseWidth * 1.4,
+                    "download-name type follows the desktop text scale");
+                Expect(Math.Abs(Gtk4Theme.ReadTextScale()
+                        - baselineDpi * 1.5 / (96.0 * 1024.0)) < 0.01,
+                    "text scale is read from gtk-xft-dpi");
+                Console.WriteLine($"[GTK4 SMOKE] text scale check ran at {baselineDpi / 1024.0:0.##}dpi"
+                    + (originalDpi > 0 ? "" : " (seeded, GTK reported no font dpi)"));
+            }
+            finally
+            {
+                gtkSettings.GtkXftDpi = originalDpi;
             }
 
             Console.WriteLine("[GTK4 SMOKE] list/theme self-test passed");
