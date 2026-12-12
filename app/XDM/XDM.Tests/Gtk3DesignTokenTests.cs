@@ -8,7 +8,7 @@
 //  - a scheme's accent painted selections and progress but never the primary
 //    action, because buttons belong to Adwaita — so a scheme's accent and its
 //    primary button disagreed. `button.suggested-action` is now the one branded
-//    control, and its ink must clear the shared 3.0:1 label floor on accent,
+//    control, and its ink must clear the shared 4.5:1 label floor on accent,
 //    hover and active fills.
 using System;
 using System.Collections.Generic;
@@ -24,7 +24,7 @@ namespace XDM.Tests
     public class Gtk3DesignTokenTests
     {
         // Contrast a control label must reach on a scheme accent fill
-        private const double LabelFloor = 3.0;
+        private const double LabelFloor = 4.5;
         // Selector competing with Adwaita's own suggested-action paint
         private const string PrimaryAction = "button.suggested-action";
 

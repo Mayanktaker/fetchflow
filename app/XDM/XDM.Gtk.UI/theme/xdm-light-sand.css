@@ -196,19 +196,19 @@ button.suggested-action {
   background-color: #d97706;
   background-image: none;
   border-color: #a55a05;
-  color: #ffffff;
+  color: #1a1a1a;
 }
 
 button.suggested-action:hover {
-  background-color: #bf6905;
+  background-color: #dc8119;
   border-color: #a55a05;
-  color: #ffffff;
+  color: #1a1a1a;
 }
 
 button.suggested-action:active,
 button.suggested-action:checked {
-  background-color: #a55a05;
-  color: #ffffff;
+  background-color: #de8b2b;
+  color: #1a1a1a;
 }
 
 /* Search entry: Adwaita's colours, our compact metrics so the toolbar height

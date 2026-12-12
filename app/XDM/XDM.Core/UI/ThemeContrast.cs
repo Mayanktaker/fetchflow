@@ -7,10 +7,10 @@
 // AccentForegroundBrush. GTK 3 needs none of it: it leaves every control to
 // Adwaita and tints selections instead of filling them (scripts/theme-native.py).
 //
-// The floor is 3.0:1 — WCAG AA for large text. Every accent-painted surface in
-// this app carries semibold control labels (11-14px), which is the closest
-// honest fit; body copy on plain surfaces keeps the stricter 4.5:1 floor and is
-// not derived here.
+// The floor is 4.5:1 — WCAG AA for body text. Accent-painted surfaces carry
+// semibold control labels at 11-14px, which is below the 18.66px-bold / 24px
+// large-text size, so the 3.0:1 exemption does not apply. Body copy on plain
+// surfaces already used 4.5:1, so every readable pair shares one floor now.
 using System;
 
 namespace XDM.Core.UI
@@ -18,12 +18,14 @@ namespace XDM.Core.UI
     public static class ThemeContrast
     {
         // Minimum contrast for a label painted directly on a scheme accent fill
-        public const double MinControlContrast = 3.0;
-        // An accent hover is a deeper accent, so the fill keeps its identity
+        public const double MinControlContrast = 4.5;
+        // How far a hover moves the accent when it can stay on the deeper side
         public const double HoverScale = 0.88;
         // Text on a fill too bright for white, and on a fill too deep for ink
         public const string DarkInkHex = "#1a1a1a";
         public const string LightInkHex = "#ffffff";
+        // Last-resort ink for a mid-luminance fill that neither of the above carries
+        public const string BlackInkHex = "#000000";
 
         // Parses #rgb or #rrggbb into 0-255 components
         public static bool TryParseHex(string hex, out int r, out int g, out int b)
@@ -85,18 +87,29 @@ namespace XDM.Core.UI
         }
 
         // Ink for a label sitting on the given fill: white while it clears the
-        // floor, near-black once the fill is too bright for white to carry
+        // floor, near-black once the fill is too bright for white, and pure black
+        // for a mid-luminance fill (Midnight Violet) that only black can carry
         public static string InkFor(string fillHex)
         {
-            return TryContrast(LightInkHex, fillHex, out var onWhite) && onWhite >= MinControlContrast
-                ? LightInkHex
+            if (TryContrast(LightInkHex, fillHex, out var onWhite) && onWhite >= MinControlContrast)
+            {
+                return LightInkHex;
+            }
+            if (TryContrast(DarkInkHex, fillHex, out var onDark) && onDark >= MinControlContrast)
+            {
+                return DarkInkHex;
+            }
+            return TryContrast(BlackInkHex, fillHex, out var onBlack) && onBlack >= MinControlContrast
+                ? BlackInkHex
                 : DarkInkHex;
         }
 
-        // A deeper accent used for hover, chosen so InkFor(accent) stays readable
+        // A hover fill that keeps InkFor(accent) readable: the deeper accent while
+        // it clears the floor, and a step away from the ink when it cannot
         public static string HoverFor(string accentHex)
         {
             var ink = InkFor(accentHex);
+            var inkIsLight = ink == LightInkHex;
             var deeper = Scale(accentHex, HoverScale);
             if (TryContrast(deeper, ink, out var ratio) && ratio >= MinControlContrast + 0.2)
             {
@@ -104,15 +117,14 @@ namespace XDM.Core.UI
             }
 
             // Fall back to nudging the accent away from its ink until it reads
-            var inkIsLight = ink == LightInkHex;
             var candidate = accentHex;
             for (var step = 0; step < 24; step++)
             {
+                candidate = Nudge(candidate, inkIsLight);
                 if (TryContrast(candidate, ink, out var current) && current >= MinControlContrast + 0.2)
                 {
                     return candidate;
                 }
-                candidate = Nudge(candidate, inkIsLight);
             }
             return candidate;
         }

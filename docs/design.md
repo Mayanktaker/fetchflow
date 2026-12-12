@@ -94,9 +94,9 @@ desktops.
 Why the primary action is the exception: GTK 3 has no accent API, so a scheme's
 accent would otherwise reach selections and progress but never the one button the
 user is meant to press — the scheme and its primary button disagreed. The rule is
-generated from the scheme (fill = accent, hover = `0.88×`, active = `0.76×`, ink =
-`ThemeContrast.InkFor`), and its label must clear the 3.0:1 floor on all three
-fills (`Gtk3DesignTokenTests.EveryGtk3Theme_PrimaryActionCarriesTheSchemeAccent`).
+generated from the scheme (fill = accent, hover and active derived so the label
+always reads, ink = `ThemeContrast.InkFor`), and its label must clear the 4.5:1
+floor on all three fills (`Gtk3DesignTokenTests.EveryGtk3Theme_PrimaryActionCarriesTheSchemeAccent`).
 It is an allow-listed selector in `EveryTheme_LeavesControlChromeToAdwaita`, so
 adding a second control there is a deliberate change, not an accident.
 
@@ -282,26 +282,32 @@ frontends share it (`XDM.Core/UI/ThemeContrast.cs`):
 
 | Constraint | Floor | Where |
 |---|---|---|
-| Label on a scheme accent (semibold 11–14px control text) | **3.0:1** (WCAG AA large text) | primary action (`button.suggested-action`), selected rows, menu highlight, checkboxes, sidebar selection |
+| Label on a scheme accent (semibold 11–14px control text) | **4.5:1** (WCAG AA body text) | primary action (`button.suggested-action`), selected rows, menu highlight, checkboxes, sidebar selection |
 | Text typed into a field | **4.5:1** (WCAG AA body text) | toolbar search entry, plain entries |
 | Disabled / backdrop text | exempt | deliberately quiet |
 
-- `ThemeContrast.InkFor(accent)` returns white while white still clears 3.0:1,
-  and `#1a1a1a` once the fill is too bright for it (Espresso Mocha, Cyberpunk
-  Matrix, Nord Emerald are dark-ink themes).
-- `ThemeContrast.HoverFor(accent)` returns a **deeper** accent (`0.88×`), not a
-  lighter one: lightening a hover washed the label out (white on `#fbbf24` was
-  1.67:1). The same hover is used for `button.suggested-action:hover` and the
-  selected sidebar row.
+- The label floor is 4.5:1, not the 3.0:1 large-text exemption: control labels are
+  11–14px semibold, below WCAG's 18.66px-bold / 24px large-text size. An accent
+  under that floor takes a darker ink instead of a weaker floor.
+- `ThemeContrast.InkFor(accent)` returns white only while white clears 4.5:1, then
+  `#1a1a1a`; Midnight Violet (`#8b5cf6`, 4.23:1 on white, 4.11:1 on near-black)
+  takes pure `#000000`, the only ink left that clears 4.5:1. 12 of the 14 schemes
+  are dark-ink schemes now; Rose Garden and Lavender Bloom keep white.
+- `ThemeContrast.HoverFor(accent)` deepens the accent (`0.88×`) while the label
+  keeps 4.7:1. When deepening would cost the label its contrast — a bright fill
+  under dark ink — the hover moves the other way, brighter, until it reads. The
+  same hover is used for `button.suggested-action:hover` and the selected sidebar
+  row.
 - A bevel gradient counts by its **lightest stop**, which is what the eye reads.
 - GTK 3 has no CSS variables, so `scripts/theme-native.py` writes these literal
-  hex values into the 14 theme files: the primary action's fill, its `0.88×` hover
-  and its `0.76×` active step, plus the ink `InkFor` chooses. Re-run it after
-  changing a scheme accent or adding a theme; the generator refuses to write a
-  scheme whose accent, hover or active cannot carry that ink.
+  hex values into the 14 theme files: the primary action's fill, its derived hover
+  and active step, plus the ink `InkFor` chooses. Re-run it after changing a scheme
+  accent or adding a theme; the generator refuses to write a scheme whose accent,
+  hover or active cannot carry that ink.
 - The palette tables above list the **accent** only. Hover and active are derived
-  (`0.88×` / `0.76×`), so for the default scheme they are `#2f74c9` / `#2864ad` —
-  hand-copying 14 more hex columns would drift the moment a scheme changes.
+  per scheme (`0.88×` / `0.76×` while they still read, otherwise one step away from
+  the ink), so for the default scheme they are `#458de6` / `#5396e8` — hand-copying
+  14 more hex columns would drift the moment a scheme changes.
 - GTK 4 folds the same two functions into its
   `accent_foreground` / `accent_hover` tokens at load time; WPF maps `InkFor` onto
   `AccentForegroundBrush`.

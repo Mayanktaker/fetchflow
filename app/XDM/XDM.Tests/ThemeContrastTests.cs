@@ -8,8 +8,9 @@
 //    fills as low as 1.67:1, and the bevel gradient's light end made it worse,
 //  - the GTK 4 accent was applied to native controls while the ink stayed white.
 //
-// The floor is 3.0:1 (WCAG AA large text) for labels painted on a scheme accent,
-// and 4.5:1 for a text field, where the value is body copy rather than a label.
+// The floor is 4.5:1 (WCAG AA body text) for labels painted on a scheme accent:
+// the audit showed 11-14px semibold control text is not large text, so it may
+// not lean on the 3.0:1 large-text exemption. Fields carry the same 4.5:1.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,7 +25,7 @@ namespace XDM.Tests
     public class ThemeContrastTests
     {
         // Contrast a label on a scheme accent fill must reach
-        private const double LabelFloor = 3.0;
+        private const double LabelFloor = 4.5;
         // Contrast text typed into a field must reach (normal-size body text)
         private const double FieldFloor = 4.5;
 

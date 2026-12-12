@@ -90,13 +90,51 @@ def token_scale(name):
 
 
 def ink_for(fill):
-    """Label ink that clears the 3.0:1 floor on this fill (ThemeContrast.InkFor)."""
-    return '#ffffff' if cr('#ffffff', fill) >= 3.0 else '#1a1a1a'
+    """Label ink that clears the 4.5:1 floor on this fill (ThemeContrast.InkFor)."""
+    if cr('#ffffff', fill) >= 4.5:
+        return '#ffffff'
+    if cr('#1a1a1a', fill) >= 4.5:
+        return '#1a1a1a'
+    # A mid-luminance fill only pure black can carry (ThemeContrast.BlackInkHex)
+    return '#000000' if cr('#000000', fill) >= 4.5 else '#1a1a1a'
 
 
 def deepen(accent, factor):
     """A deeper accent, the form ThemeContrast.HoverFor/active use."""
     return hx([c * factor for c in rgb(accent)])
+
+
+def nudge(fill, under_light_ink):
+    """Moves a fill one step away from its ink (ThemeContrast.Nudge)."""
+    r, g, b = rgb(fill)
+    if under_light_ink:
+        return hx([int(r * 0.95), int(g * 0.95), int(b * 0.95)])
+    return hx([min(255, r + int((255 - r) * 0.08)),
+               min(255, g + int((255 - g) * 0.08)),
+               min(255, b + int((255 - b) * 0.08))])
+
+
+def hover_for(accent):
+    """Hover fill that keeps the label readable (ThemeContrast.HoverFor)."""
+    ink = ink_for(accent)
+    light_ink = ink == '#ffffff'
+    deeper = deepen(accent, 0.88)
+    if cr(deeper, ink) >= 4.7:
+        return deeper
+    candidate = accent
+    for _ in range(24):
+        candidate = nudge(candidate, light_ink)
+        if cr(candidate, ink) >= 4.7:
+            return candidate
+    return candidate
+
+
+def active_for(accent, ink, hover):
+    """Pressed fill: one step further from the label than the hover."""
+    deeper = deepen(accent, 0.76)
+    if cr(deeper, ink) >= 4.5:
+        return deeper
+    return nudge(hover, ink == '#ffffff')
 
 
 def theme(s, t):
@@ -111,8 +149,10 @@ def theme(s, t):
     focus = mix(accent, card, 0.45)
     # Primary action: scheme accent fill, ink derived so the label always reads
     ink = ink_for(accent)
-    action_hover = deepen(accent, 0.88)
-    action_active = deepen(accent, 0.76)
+    # The pressed rim stays one step deeper than the fill, as it always has
+    action_edge = deepen(accent, 0.76)
+    action_hover = hover_for(accent)
+    action_active = active_for(accent, ink, action_hover)
     # The band is the theme's own header tone, not the accent
     band = s['header']
     band_hover = mix(t['fg'], band, 0.06 if not s['dark'] else 0.08)
@@ -316,13 +356,13 @@ progressbar progress {{
 button.suggested-action {{
   background-color: {accent};
   background-image: none;
-  border-color: {action_active};
+  border-color: {action_edge};
   color: {ink};
 }}
 
 button.suggested-action:hover {{
   background-color: {action_hover};
-  border-color: {action_active};
+  border-color: {action_edge};
   color: {ink};
 }}
 
@@ -376,10 +416,11 @@ def main():
                              f"{t['ink']} on {sel} = {cr(t['ink'], sel):.2f}:1")
         # Guard: the primary action's label must read on accent, hover and active
         action_ink = ink_for(s['accent'])
+        action_hover = hover_for(s['accent'])
         for what, fill in (('action', s['accent']),
-                           ('action:hover', deepen(s['accent'], 0.88)),
-                           ('action:active', deepen(s['accent'], 0.76))):
-            if cr(action_ink, fill) < 3.0:
+                           ('action:hover', action_hover),
+                           ('action:active', active_for(s['accent'], action_ink, action_hover))):
+            if cr(action_ink, fill) < 4.5:
                 raise SystemExit(f"{s['css']}: {what} ink {action_ink} on {fill} "
                                  f"= {cr(action_ink, fill):.2f}:1")
         if check:
