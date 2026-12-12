@@ -89,18 +89,25 @@ def token_scale(name):
     return sorted(int(v) for v in re.findall(r'\d+', m.group(1)))
 
 
+# Mirrors the shared rules in XDM.Core/UI/ThemeContrast.cs; the guard suite
+# asserts the generated hover/active hexes equal HoverFor/ActiveFor
+FLOOR = 4.5          # ThemeContrast.MinControlContrast
+HOVER_SCALE = 0.88   # ThemeContrast.HoverScale
+ACTIVE_SCALE = 0.76  # ThemeContrast.ActiveScale
+
+
 def ink_for(fill):
-    """Label ink that clears the 4.5:1 floor on this fill (ThemeContrast.InkFor)."""
-    if cr('#ffffff', fill) >= 4.5:
+    """Label ink that clears the floor on this fill (ThemeContrast.InkFor)."""
+    if cr('#ffffff', fill) >= FLOOR:
         return '#ffffff'
-    if cr('#1a1a1a', fill) >= 4.5:
+    if cr('#1a1a1a', fill) >= FLOOR:
         return '#1a1a1a'
     # A mid-luminance fill only pure black can carry (ThemeContrast.BlackInkHex)
-    return '#000000' if cr('#000000', fill) >= 4.5 else '#1a1a1a'
+    return '#000000' if cr('#000000', fill) >= FLOOR else '#1a1a1a'
 
 
 def deepen(accent, factor):
-    """A deeper accent, the form ThemeContrast.HoverFor/active use."""
+    """A deeper accent, the form ThemeContrast.HoverFor/ActiveFor use."""
     return hx([c * factor for c in rgb(accent)])
 
 
@@ -118,21 +125,21 @@ def hover_for(accent):
     """Hover fill that keeps the label readable (ThemeContrast.HoverFor)."""
     ink = ink_for(accent)
     light_ink = ink == '#ffffff'
-    deeper = deepen(accent, 0.88)
-    if cr(deeper, ink) >= 4.7:
+    deeper = deepen(accent, HOVER_SCALE)
+    if cr(deeper, ink) >= FLOOR + 0.2:
         return deeper
     candidate = accent
     for _ in range(24):
         candidate = nudge(candidate, light_ink)
-        if cr(candidate, ink) >= 4.7:
+        if cr(candidate, ink) >= FLOOR + 0.2:
             return candidate
     return candidate
 
 
 def active_for(accent, ink, hover):
-    """Pressed fill: one step further from the label than the hover."""
-    deeper = deepen(accent, 0.76)
-    if cr(deeper, ink) >= 4.5:
+    """Pressed fill: one step further from the ink than the hover (ThemeContrast.ActiveFor)."""
+    deeper = deepen(accent, ACTIVE_SCALE)
+    if cr(deeper, ink) >= FLOOR:
         return deeper
     return nudge(hover, ink == '#ffffff')
 
@@ -150,7 +157,7 @@ def theme(s, t):
     # Primary action: scheme accent fill, ink derived so the label always reads
     ink = ink_for(accent)
     # The pressed rim stays one step deeper than the fill, as it always has
-    action_edge = deepen(accent, 0.76)
+    action_edge = deepen(accent, ACTIVE_SCALE)
     action_hover = hover_for(accent)
     action_active = active_for(accent, ink, action_hover)
     # The band is the theme's own header tone, not the accent
@@ -420,7 +427,7 @@ def main():
         for what, fill in (('action', s['accent']),
                            ('action:hover', action_hover),
                            ('action:active', active_for(s['accent'], action_ink, action_hover))):
-            if cr(action_ink, fill) < 4.5:
+            if cr(action_ink, fill) < FLOOR:
                 raise SystemExit(f"{s['css']}: {what} ink {action_ink} on {fill} "
                                  f"= {cr(action_ink, fill):.2f}:1")
         if check:

@@ -21,6 +21,8 @@ namespace XDM.Core.UI
         public const double MinControlContrast = 4.5;
         // How far a hover moves the accent when it can stay on the deeper side
         public const double HoverScale = 0.88;
+        // How far the pressed state moves the accent when it can stay deeper
+        public const double ActiveScale = 0.76;
         // Text on a fill too bright for white, and on a fill too deep for ink
         public const string DarkInkHex = "#1a1a1a";
         public const string LightInkHex = "#ffffff";
@@ -127,6 +129,19 @@ namespace XDM.Core.UI
                 }
             }
             return candidate;
+        }
+
+        // The pressed fill: one step further from the ink than the hover, so the
+        // generated GTK 3 active step and this rule cannot disagree
+        public static string ActiveFor(string accentHex)
+        {
+            var ink = InkFor(accentHex);
+            var deeper = Scale(accentHex, ActiveScale);
+            if (TryContrast(deeper, ink, out var ratio) && ratio >= MinControlContrast)
+            {
+                return deeper;
+            }
+            return Nudge(HoverFor(accentHex), ink == LightInkHex);
         }
 
         // Multiplies every channel by factor, clamped to a valid hex

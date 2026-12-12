@@ -118,7 +118,8 @@ namespace XDM.Tests
                 + string.Join("\n", failures.Take(20)));
         }
 
-        // The primary action is the one branded control: accent fill, readable ink
+        // The primary action is the one branded control: accent fill, the shared
+        // hover/active fills and readable ink on all three
         [TestMethod]
         public void EveryGtk3Theme_PrimaryActionCarriesTheSchemeAccent()
         {
@@ -156,8 +157,28 @@ namespace XDM.Tests
                     var fills = new List<string> { fill };
                     var hover = Prop(rules, PrimaryAction + ":hover", "background-color");
                     var active = Prop(rules, PrimaryAction + ":active", "background-color");
-                    if (hover != null) fills.Add(hover);
-                    if (active != null) fills.Add(active);
+                    if (hover == null || active == null)
+                    {
+                        // GTK 3 ships generated hexes while GTK 4 computes the same
+                        // state fills at runtime, so both must exist and agree
+                        failures.Add($"{scheme.CssFileName}: primary action has no hover/active fill");
+                        continue;
+                    }
+                    fills.Add(hover);
+                    fills.Add(active);
+
+                    var expectedHover = ThemeContrast.HoverFor(scheme.AccentHex);
+                    var expectedActive = ThemeContrast.ActiveFor(scheme.AccentHex);
+                    if (!string.Equals(hover, expectedHover, StringComparison.OrdinalIgnoreCase))
+                    {
+                        failures.Add($"{scheme.CssFileName}: hover {hover} is not ThemeContrast.HoverFor"
+                            + $"({scheme.AccentHex}) = {expectedHover}");
+                    }
+                    if (!string.Equals(active, expectedActive, StringComparison.OrdinalIgnoreCase))
+                    {
+                        failures.Add($"{scheme.CssFileName}: active {active} is not ThemeContrast.ActiveFor"
+                            + $"({scheme.AccentHex}) = {expectedActive}");
+                    }
 
                     foreach (var surface in fills)
                     {

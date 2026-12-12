@@ -308,9 +308,13 @@ frontends share it (`XDM.Core/UI/ThemeContrast.cs`):
   per scheme (`0.88×` / `0.76×` while they still read, otherwise one step away from
   the ink), so for the default scheme they are `#458de6` / `#5396e8` — hand-copying
   14 more hex columns would drift the moment a scheme changes.
-- GTK 4 folds the same two functions into its
-  `accent_foreground` / `accent_hover` tokens at load time; WPF maps `InkFor` onto
+- GTK 4 folds `InkFor` / `HoverFor` into its `accent_foreground` /
+  `accent_hover` tokens at load time; WPF maps `InkFor` onto
   `AccentForegroundBrush`.
+- `Gtk3DesignTokenTests.EveryGtk3Theme_PrimaryActionCarriesTheSchemeAccent`
+  compares each generated `:hover` / `:active` fill to
+  `ThemeContrast.HoverFor` / `ActiveFor`, so the GTK 3 hexes and the GTK 4
+  runtime tokens can never drift apart on the same scheme.
 - `ThemeContrastTests` fails the build if any theme, token or scheme breaks a
   floor, `Gtk3DesignTokenTests` if a generated primary action stops carrying its
   scheme accent or its ink, and `EverySchemeSurfaceTokenMatchesItsStylesheet` keeps
