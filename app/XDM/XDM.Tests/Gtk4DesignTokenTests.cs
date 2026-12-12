@@ -50,6 +50,88 @@ namespace XDM.Tests
             }
         }
 
+        // Declarations of one selector's rules, later declarations winning
+        private static Dictionary<string, string> RuleProperties(string css, string selector)
+        {
+            var properties = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Match rule in Regex.Matches(StripComments(css), @"([^{}]+)\{([^{}]*)\}"))
+            {
+                var selectors = rule.Groups[1].Value.Split(',')
+                    .Select(part => part.Trim());
+                if (!selectors.Contains(selector, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+                foreach (Match declaration in Regex.Matches(rule.Groups[2].Value,
+                    @"(?<![\w-])([\w-]+)\s*:\s*([^;]+);"))
+                {
+                    properties[declaration.Groups[1].Value] = declaration.Groups[2].Value.Trim();
+                }
+            }
+            return properties;
+        }
+
+        // D8: the footer shortcut and every footer button must offer a 24px target
+        [TestMethod]
+        public void EveryGtk4Theme_HasTwentyFourPixelFooterTargets()
+        {
+            var failures = new List<string>();
+
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "gtk4-*.css"))
+            {
+                var name = Path.GetFileName(file);
+                var css = File.ReadAllText(file);
+                foreach (var selector in new[] { ".activity-button", ".bottom-bar button" })
+                {
+                    var minHeight = RuleProperties(css, selector)
+                        .TryGetValue("min-height", out var value) ? value : null;
+                    if (!string.Equals(minHeight, "24px", StringComparison.Ordinal))
+                    {
+                        failures.Add($"{name}: {selector} min-height is {minHeight ?? "unset"}, not 24px");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "footer controls must meet the 24px target floor:\n"
+                + string.Join("\n", failures));
+        }
+
+        // D7: the row actions must be focusable, keep hover reveal, and not pin
+        // themselves visible after a pointer click
+        [TestMethod]
+        public void Gtk4DownloadRows_ExposeKeyboardReachableActions()
+        {
+            var path = Path.Combine(Root, "app", "XDM", "XDM.Gtk4.UI", "Downloads",
+                "DownloadListView.cs");
+            var source = File.ReadAllText(path);
+            var failures = new List<string>();
+
+            foreach (var action in new[] { "quick", "quickFolder", "quickDelete" })
+            {
+                if (!Regex.IsMatch(source, @"\b" + action + @"\.Focusable\s*=\s*true\s*;"))
+                {
+                    failures.Add($"{action} is not focusable");
+                }
+                if (!Regex.IsMatch(source, @"\b" + action + @"\.FocusOnClick\s*=\s*false\s*;"))
+                {
+                    failures.Add($"{action} would take widget focus on click");
+                }
+            }
+            if (Regex.IsMatch(source, @"\.Focusable\s*=\s*false\s*;"))
+            {
+                failures.Add("a row action is not focusable");
+            }
+            if (!source.Contains("EventControllerFocus.New()"))
+            {
+                failures.Add("the row does not listen for keyboard focus");
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "download row actions must be reachable from the keyboard without "
+                + "sticking open after a click:\n" + string.Join("\n", failures));
+        }
+
         // Every gap, type size and radius must come from the shared scales
         [TestMethod]
         public void EveryGtk4Theme_UsesOnlyScaleSpacingTypeAndRadius()

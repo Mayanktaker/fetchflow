@@ -415,12 +415,14 @@ namespace XDM.Gtk4UI.Downloads
             rowBox.Append(progressHost);
 
             // Row-local shortcut (open / pause / resume); focusable so the native
-            // focus ring marks it when the keyboard reaches the row
+            // focus ring marks it when the keyboard reaches the row, with focus-on-
+            // click off so a pointer click cannot pin the hover reveal
             var quick = Button.New();
             quick.AddCssClass("flat");
             quick.AddCssClass("row-action");
             quick.Valign = Align.Center;
             quick.Focusable = true;
+            quick.FocusOnClick = false;
             quick.Visible = false;
             quick.SetChild(Gtk4IconHelper.CreateTintedIcon("pause-line", 53, 132, 228, 16));
             rowBox.Append(quick);
@@ -431,6 +433,7 @@ namespace XDM.Gtk4UI.Downloads
             quickFolder.AddCssClass("row-action");
             quickFolder.Valign = Align.Center;
             quickFolder.Focusable = true;
+            quickFolder.FocusOnClick = false;
             quickFolder.Visible = false;
             quickFolder.TooltipText = TextResource.GetText("CTX_OPEN_FOLDER") ?? "Open folder";
             quickFolder.SetChild(Gtk4IconHelper.CreateTintedIcon("folder-shared-line", 53, 132, 228, 16));
@@ -443,6 +446,7 @@ namespace XDM.Gtk4UI.Downloads
             quickDelete.AddCssClass("row-action");
             quickDelete.Valign = Align.Center;
             quickDelete.Focusable = true;
+            quickDelete.FocusOnClick = false;
             quickDelete.Visible = false;
             quickDelete.TooltipText = TextResource.GetText("MENU_DELETE_DWN") ?? "Remove from List";
             quickDelete.SetChild(Gtk4IconHelper.CreateTintedIcon("delete-bin-7-line", 220, 38, 38, 16));

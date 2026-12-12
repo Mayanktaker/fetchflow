@@ -41,6 +41,9 @@ namespace XDM.Tests
         private static string ThemeDir => Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Themes");
         private static string ButtonStylesFile =>
             Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Resources", "ButtonStyles.xaml");
+        // The window-local implicit Button style that shadows the app-wide chrome
+        private static string MainWindowXaml =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "MainWindow", "MainWindow.xaml");
 
         // The system window surface key the light/dark skins override
         private const string WindowBrushKey = "{x:Static SystemColors.WindowBrushKey }";
@@ -153,6 +156,75 @@ namespace XDM.Tests
                 System.Globalization.CultureInfo.InvariantCulture, out var length)
                 ? length
                 : double.NaN;
+        }
+
+        // One setter's numeric value inside an implicit Button style body
+        private static double? SetterLength(string body, string property)
+        {
+            var match = Regex.Match(body,
+                @"<Setter\s+Property=""" + property + @"""\s+Value=""([^""]+)""");
+            return match.Success && double.TryParse(match.Groups[1].Value.Trim(),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var value)
+                ? value
+                : (double?)null;
+        }
+
+        // D8: every implicit Button style that declares a size must offer a 24px
+        // minimum target, including the window-local style that shadows the app-wide
+        // chrome in MainWindow.xaml
+        [TestMethod]
+        public void WpfButtons_MeetTheTargetFloor()
+        {
+            const double TargetFloor = 24;
+            var wpfDir = Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI");
+            var themeDir = ThemeDir;
+            var failures = new List<string>();
+            var styledFiles = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var file in Directory.GetFiles(wpfDir, "*.xaml", SearchOption.AllDirectories))
+            {
+                if (string.Equals(Path.GetDirectoryName(file), themeDir, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                var name = Path.Combine(Path.GetFileName(Path.GetDirectoryName(file)),
+                    Path.GetFileName(file));
+                foreach (var body in ImplicitButtonStyleBodies(File.ReadAllText(file)))
+                {
+                    var width = SetterLength(body, "MinWidth");
+                    var height = SetterLength(body, "MinHeight");
+                    if (width == null && height == null)
+                    {
+                        // Caption-button overrides set only a template, not a floor
+                        continue;
+                    }
+                    styledFiles.Add(file);
+                    if (!(width >= TargetFloor))
+                    {
+                        failures.Add($"{name}: MinWidth is {(width?.ToString() ?? "unset")}, "
+                            + $"not >= {TargetFloor}");
+                    }
+                    if (!(height >= TargetFloor))
+                    {
+                        failures.Add($"{name}: MinHeight is {(height?.ToString() ?? "unset")}, "
+                            + $"not >= {TargetFloor}");
+                    }
+                }
+            }
+
+            foreach (var file in new[] { ButtonStylesFile, MainWindowXaml })
+            {
+                if (!styledFiles.Contains(file))
+                {
+                    failures.Add(Path.GetFileName(file)
+                        + ": no implicit Button style declares the target floor");
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "every WPF button must meet the 24px target floor:\n"
+                + string.Join("\n", failures));
         }
 
         // The implicit Button style must hand keyboard focus a visible ring
