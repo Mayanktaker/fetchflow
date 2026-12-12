@@ -171,6 +171,125 @@ namespace XDM.Tests
                 + string.Join("\n", failures.Take(20)));
         }
 
+        // The ApplyColorScheme body, so the wiring guard cannot match prose comments
+        private static string ApplyColorSchemeBody()
+        {
+            var path = Path.Combine(Root, "app", "XDM", "XDM.Gtk4.UI", "Gtk4Theme.cs");
+            var source = File.ReadAllText(path);
+            var start = source.IndexOf("private static string ApplyColorScheme", StringComparison.Ordinal);
+            Assert.IsTrue(start >= 0, "Gtk4Theme.ApplyColorScheme was not found");
+            var end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
+            Assert.IsTrue(end > start, "Gtk4Theme.ApplyColorScheme has no method close");
+            return source.Substring(start, end - start);
+        }
+
+        // The surfaces the runtime rewrite paints a scheme's link and meta ink on
+        private static string[] SchemeSurfaces(ColorSchemeDefinition scheme)
+        {
+            var (viewBg, viewFinishedBg) = ColorSchemeTable.ListSurfaces(scheme);
+            return new[] { viewBg, viewFinishedBg, scheme.CardBackgroundHex, scheme.HoverBackgroundHex };
+        }
+
+        // D4: a scheme switch must repaint the list surfaces, not leave the neutral
+        // fallbacks in place. Midnight Violet measured #232323/#1f1f1f in GTK 4
+        // against GTK 3's #1c1928/#161420, so the mapping is pinned per scheme.
+        [TestMethod]
+        public void EveryGtk4Scheme_SurfacesFollowTheColorSchemeTable()
+        {
+            var failures = new List<string>();
+
+            foreach (var dark in new[] { false, true })
+            {
+                var schemes = dark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes;
+                foreach (var scheme in schemes)
+                {
+                    var (viewBg, viewFinishedBg) = ColorSchemeTable.ListSurfaces(scheme);
+                    if (!string.Equals(viewBg, scheme.AlternateBackgroundHex, StringComparison.Ordinal))
+                    {
+                        failures.Add($"{scheme.Id}: view_bg {viewBg} is not the scheme view tone "
+                            + scheme.AlternateBackgroundHex);
+                    }
+                    if (!string.Equals(viewFinishedBg, scheme.BaseSurfaceHex, StringComparison.Ordinal))
+                    {
+                        failures.Add($"{scheme.Id}: view_finished_bg {viewFinishedBg} is not the scheme window tone "
+                            + scheme.BaseSurfaceHex);
+                    }
+
+                    var surfaces = SchemeSurfaces(scheme);
+                    var meta = ThemeContrast.MutedTextFor(dark, surfaces);
+                    foreach (var surface in surfaces)
+                    {
+                        if (!ThemeContrast.TryContrast(meta, surface, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{scheme.Id}: meta_text {meta} on {surface} is {ratio:0.00}:1");
+                        }
+                    }
+
+                    // Completed recedes in both modes, as docs/design.md claims
+                    if (ThemeContrast.TryLuminance(viewBg, out var viewLum)
+                        && ThemeContrast.TryLuminance(viewFinishedBg, out var finishedLum)
+                        && (dark ? finishedLum >= viewLum : finishedLum <= viewLum))
+                    {
+                        failures.Add($"{scheme.Id}: finished {viewFinishedBg} does not recede from view {viewBg}");
+                    }
+                }
+            }
+
+            // ApplyColorScheme must actually rewrite the tokens, and the surfaces
+            // must land before the @link_text derived from them (Task 3 handoff)
+            var body = ApplyColorSchemeBody();
+            foreach (var token in new[] { "view_bg", "view_finished_bg", "meta_text", "link_text" })
+            {
+                if (body.IndexOf("ReplaceToken(css, \"" + token + "\"", StringComparison.Ordinal) < 0)
+                {
+                    failures.Add($"ApplyColorScheme does not rewrite @{token}");
+                }
+            }
+            var viewAt = body.IndexOf("ReplaceToken(css, \"view_bg\"", StringComparison.Ordinal);
+            var linkAt = body.IndexOf("ReplaceToken(css, \"link_text\"", StringComparison.Ordinal);
+            if (viewAt >= 0 && linkAt >= 0 && viewAt > linkAt)
+            {
+                failures.Add("ApplyColorScheme derives @link_text before the surfaces it is measured on");
+            }
+            // The link ink must be measured on the scheme surfaces, not the
+            // stylesheet's pre-rewrite values (the Task 3 handoff)
+            var linkCall = body.IndexOf("ThemeContrast.LinkTextFor(", StringComparison.Ordinal);
+            var linkArgs = linkCall < 0 ? "" : body.Substring(linkCall, Math.Min(220, body.Length - linkCall));
+            if (linkCall >= 0 && !linkArgs.Contains("viewBg"))
+            {
+                failures.Add("ApplyColorScheme derives @link_text from the stylesheet surfaces, not the scheme");
+            }
+
+            // Both stylesheets expose the three tokens; their static values remain
+            // the pre-scheme fallback, so their readability is covered separately
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "gtk4-*.css"))
+            {
+                var css = StripComments(File.ReadAllText(file));
+                foreach (var token in new[] { "view_bg", "view_finished_bg", "meta_text" })
+                {
+                    if (!Regex.IsMatch(css, @"@define-color\s+" + token + @"\s+#[0-9a-fA-F]{3,8};"))
+                    {
+                        failures.Add($"{Path.GetFileName(file)}: @{token} is not declared");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "GTK 4 list surfaces and muted meta ink must follow the active scheme:\n"
+                + string.Join("\n", failures.Take(20)));
+
+            // One known muted derivation per tone, so a seed change is visible; the
+            // Midnight Violet pair is the drift the audit measured
+            var defaultDark = ColorSchemeTable.GetScheme(true, ColorSchemeTable.DefaultDarkSchemeIndex);
+            var defaultLight = ColorSchemeTable.GetScheme(false, ColorSchemeTable.DefaultLightSchemeIndex);
+            Assert.AreEqual("#9a9a9a", ThemeContrast.MutedTextFor(true, SchemeSurfaces(defaultDark)));
+            Assert.AreEqual("#5f5f5f", ThemeContrast.MutedTextFor(false, SchemeSurfaces(defaultLight)));
+            var violet = ColorSchemeTable.ListSurfaces(ColorSchemeTable.DarkSchemes[1]);
+            Assert.AreEqual("#1c1928", violet.ViewBg, "Midnight Violet view must match GTK 3");
+            Assert.AreEqual("#161420", violet.ViewFinishedBg, "Midnight Violet finished view must match GTK 3");
+        }
+
         // Both modes must expose the same token names, or a scheme will half-apply
         [TestMethod]
         public void EveryGtk4Theme_DefinesTheSameColorTokens()

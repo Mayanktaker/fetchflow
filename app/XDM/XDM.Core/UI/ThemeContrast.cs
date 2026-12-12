@@ -3,10 +3,10 @@
 // ThemeContrast — WCAG relative-luminance math shared by every frontend, so a
 // colour scheme's accent can never be paired with text that cannot be read.
 // Pure functions only (no UI toolkit). GTK 4 folds InkFor/HoverFor into its
-// accent_foreground and accent_hover tokens, LinkTextFor into link_text, and
-// WPF maps InkFor onto AccentForegroundBrush. GTK 3 needs none of it: it leaves
-// every control to Adwaita and tints selections instead of filling them
-// (scripts/theme-native.py).
+// accent_foreground and accent_hover tokens, LinkTextFor into link_text,
+// MutedTextFor into meta_text, and WPF maps InkFor onto AccentForegroundBrush.
+// GTK 3 needs none of it: it leaves every control to Adwaita and tints
+// selections instead of filling them (scripts/theme-native.py).
 //
 // The floor is 4.5:1 — WCAG AA for body text. Accent-painted surfaces carry
 // semibold control labels at 11-14px, which is below the 18.66px-bold / 24px
@@ -31,6 +31,9 @@ namespace XDM.Core.UI
         public const string LightInkHex = "#ffffff";
         // Last-resort ink for a mid-luminance fill that neither of the above carries
         public const string BlackInkHex = "#000000";
+        // Quiet body ink (row meta, counts) for each tone before any surface step
+        public const string MutedInkDarkHex = "#9a9a9a";
+        public const string MutedInkLightHex = "#5f5f5f";
 
         // Parses #rgb or #rrggbb into 0-255 components
         public static bool TryParseHex(string hex, out int r, out int g, out int b)
@@ -109,12 +112,12 @@ namespace XDM.Core.UI
                 : DarkInkHex;
         }
 
-        // Readable link ink: the accent itself while it clears the floor on every
-        // given surface, then stepped away from those surfaces (darker on a light
-        // tone, lighter on a dark one) until it does
-        public static string LinkTextFor(string accentHex, bool dark, params string[] surfaceHexes)
+        // Readable text ink: the seed while it clears the floor on every given
+        // surface, then stepped away from those surfaces (darker on a light tone,
+        // lighter on a dark one) until it does
+        public static string ReadableTextFor(string inkHex, bool dark, params string[] surfaceHexes)
         {
-            var candidate = accentHex;
+            var candidate = inkHex;
             for (var step = 0; step <= LinkStepLimit; step++)
             {
                 if (ReadableOnEvery(candidate, surfaceHexes))
@@ -125,6 +128,16 @@ namespace XDM.Core.UI
             }
             return candidate;
         }
+
+        // Readable link ink: the accent itself while it clears the floor on every
+        // given surface, then stepped away from those surfaces
+        public static string LinkTextFor(string accentHex, bool dark, params string[] surfaceHexes)
+            => ReadableTextFor(accentHex, dark, surfaceHexes);
+
+        // Muted body ink (row meta, counts) that stays readable on every given
+        // surface, so a scheme with tinted surfaces cannot mute it below the floor
+        public static string MutedTextFor(bool dark, params string[] surfaceHexes)
+            => ReadableTextFor(dark ? MutedInkDarkHex : MutedInkLightHex, dark, surfaceHexes);
 
         // A hover fill that keeps InkFor(accent) readable: the deeper accent while
         // it clears the floor, and a step away from the ink when it cannot

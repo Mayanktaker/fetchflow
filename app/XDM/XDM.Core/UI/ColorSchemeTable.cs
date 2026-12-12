@@ -110,5 +110,11 @@ namespace XDM.Core.UI
             }
             return index;
         }
+
+        // GTK 4 list surfaces for a scheme: the Active list takes the view tone GTK 3
+        // paints (its alternating row surface) and the Complete list the window tone,
+        // so a scheme switch repaints both views instead of leaving neutral fallbacks
+        public static (string ViewBg, string ViewFinishedBg) ListSurfaces(ColorSchemeDefinition scheme)
+            => (scheme.AlternateBackgroundHex, scheme.BaseSurfaceHex);
     }
 }

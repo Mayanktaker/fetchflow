@@ -453,10 +453,15 @@ Native GTK 4 stylesheets live in `app/XDM/XDM.Gtk4.UI/theme/` (`gtk4-dark.css` a
   the saved mode at startup, follows the session preference live while in Follow
   System, and persists the Ctrl+T toggle. It never forces `gtk-theme-name`.
 - **Per-view surfaces:** the Active list uses `view` and the Complete list uses
-  `view-finished` (`#1f1f1f` dark / `#f8f8f8` light). Finished recedes in both
-  modes — darker in dark, lighter in light — matching GTK 3's completed view. The
-  list widget carries an `unfinished`/`finished` style class so the two views read
-  apart.
+  `view-finished`. Both `@view_bg` and `@view_finished_bg` are rewritten on load
+  from the active `ColorSchemeTable` entry (`Gtk4Theme.ApplyColorScheme`): the
+  Active list takes the scheme's view tone — the same alternating surface GTK 3
+  paints — and the Complete list its window tone, so Midnight Violet reaches
+  `#1c1928`/`#161420` in GTK 4 exactly as in GTK 3. Finished recedes in both
+  modes — darker in dark, lighter in light. The stylesheets' `#232323`/`#ececec`
+  and `#1f1f1f`/`#f8f8f8` values are only the fallback used when no scheme accent
+  can be resolved. The list widget carries an `unfinished`/`finished` style class
+  so the two views read apart.
 - **Sidebar sections:** small `.sidebar-heading` captions ("Downloads", "Categories") group
   plain `navigation-sidebar` rows; there is no raised status card, so the sidebar reads as one
   calm column. Selected rows carry the scheme accent.
@@ -534,7 +539,10 @@ Native GTK 4 stylesheets live in `app/XDM/XDM.Gtk4.UI/theme/` (`gtk4-dark.css` a
 - **Media downloader:** `VideoDownloaderWindow` is a four-page `Gtk.Stack` view over the shared
   `VideoDownloaderUIController` (URL + optional browser cookies + credentials → resolving
   spinner → ticked result list with quality and download actions → error page).
-- **Colour schemes:** on load the stylesheet's `@accent`/`@accent_hover` tokens are rewritten
-  from the active `ColorSchemeTable` entry, so the 7 dark and 7 light palettes drive GTK 4
-  exactly as they drive GTK 3 and WPF.
+- **Colour schemes:** on load the stylesheet's `@accent`, `@accent_hover`,
+  `@accent_foreground`, `@link_text`, `@row_bg`, `@row_hover`, `@view_bg`,
+  `@view_finished_bg` and `@meta_text` tokens are rewritten from the active
+  `ColorSchemeTable` entry, so the 7 dark and 7 light palettes drive GTK 4 exactly
+  as they drive GTK 3 and WPF. Link and muted ink are derived from the scheme
+  surfaces (`ThemeContrast.LinkTextFor` / `MutedTextFor`), never fixed neutrals.
 
