@@ -16,7 +16,7 @@
 @define-color view_finished_bg #1f1f1f;
 @define-color meta_text #9a9a9a;
 /* Status and transfer-pill ink: 11px semibold text, so each clears 4.5:1 on the
-   view surface or on the pill tint it is painted on (ThemeContrastTests) */
+   window surface or on the pill's own opaque fill (ThemeContrastTests) */
 @define-color status_active_text #4ade80;
 @define-color status_ready_text #38bdf8;
 @define-color status_idle_text #94a3b8;
@@ -24,9 +24,12 @@
 @define-color pill_paused_text #fbbf24;
 @define-color pill_failed_text #f87171;
 @define-color pill_downloading_text #93c5fd;
-/* Pill tints and the row card hairline stay tokens so no rule carries raw hex */
-@define-color pill_paused_tint #f59e0b;
-@define-color pill_failed_tint #dc2626;
+/* Opaque pill fills: an opaque fill cannot let a card, hover or selected row
+   tint bleed through, so the ink is measured on one known surface */
+@define-color pill_active_bg #363636;
+@define-color pill_downloading_bg #283544;
+@define-color pill_paused_bg #4b3c21;
+@define-color pill_failed_bg #432626;
 @define-color row_hairline #ffffff;
 
 /* Active and Complete keep distinct surfaces so the two views read apart */
@@ -213,27 +216,27 @@ list.navigation-sidebar > row:selected:hover,
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background-color: alpha(@meta_text, 0.14);
+  background-color: @pill_active_bg;
   color: @pill_active_text;
 }
 
 .status-pill.downloading {
-  background-color: alpha(@accent, 0.16);
+  background-color: @pill_downloading_bg;
   color: @pill_downloading_text;
 }
 
 .status-pill.waiting {
-  background-color: alpha(@meta_text, 0.14);
+  background-color: @pill_active_bg;
   color: @pill_active_text;
 }
 
 .status-pill.stopped {
-  background-color: alpha(@pill_paused_tint, 0.18);
+  background-color: @pill_paused_bg;
   color: @pill_paused_text;
 }
 
 .status-pill.failed {
-  background-color: alpha(@pill_failed_tint, 0.16);
+  background-color: @pill_failed_bg;
   color: @pill_failed_text;
 }
 

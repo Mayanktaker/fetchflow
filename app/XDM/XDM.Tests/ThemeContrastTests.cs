@@ -68,6 +68,9 @@ namespace XDM.Tests
         // A rule's text colour, literal or @token, so unresolved ink surfaces
         private static readonly Regex TextColorPattern =
             new Regex(@"(?<![\w-])color\s*:\s*([^;]+);");
+        // A rule's fill value, so an opaque token and a tinted alpha() both parse
+        private static readonly Regex BackgroundValuePattern =
+            new Regex(@"(?<![\w-])background-color\s*:\s*([^;]+);");
         // A translucent fill, so pill ink is measured on the composite it sits on
         private static readonly Regex AlphaFillPattern =
             new Regex(@"alpha\(\s*([^,]+?)\s*,\s*([0-9.]+)\s*\)");
@@ -400,28 +403,35 @@ namespace XDM.Tests
                 "muted row text must clear the body-text floor:\n" + string.Join("\n", failures));
         }
 
-        // The status/pill ink is 11px semibold control text, so it must clear the
-        // same floor on the list surface or the pill tint it is actually painted on
+        // Pills sit on row cards whose card, hover and selected fills differ per
+        // scheme, and the badge sits on the window surface; each status ink must
+        // clear the floor on the surfaces it is actually painted on
         [TestMethod]
         public void EveryGtk4Theme_StatusTextClearsControlFloor()
         {
             var failures = new List<string>();
+
+            // One readable pair, or null when the ink clears the floor on the fill
+            string Failure(string file, string selector, string ink, string surface, string fill)
+            {
+                return ThemeContrast.TryContrast(ink, fill, out var ratio)
+                    && ratio >= ThemeContrast.MinControlContrast
+                    ? null
+                    : $"{file}: {selector} {ink} on {surface} {fill} is {ratio:0.00}:1";
+            }
 
             foreach (var file in Directory.GetFiles(Gtk4Dir, "*.css"))
             {
                 var name = Path.GetFileName(file);
                 var css = File.ReadAllText(file);
                 var tokens = Tokens(css);
-                var surfaces = new[] { "view_bg", "view_finished_bg" }
-                    .Where(tokens.ContainsKey)
-                    .Select(token => tokens[token])
-                    .Distinct(StringComparer.Ordinal)
-                    .ToList();
-                var row = tokens.ContainsKey("row_bg") ? tokens["row_bg"] : null;
-
-                if (surfaces.Count == 0 || row == null)
+                var isDark = name.Contains("dark", StringComparison.OrdinalIgnoreCase);
+                var mode = isDark ? "dark" : "light";
+                var schemes = isDark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes;
+                var view = tokens.ContainsKey("view_bg") ? tokens["view_bg"] : null;
+                if (view == null)
                 {
-                    failures.Add($"{name}: status surfaces are not declared as colour tokens");
+                    failures.Add($"{name}: view_bg is not declared as a colour token");
                     continue;
                 }
 
@@ -444,30 +454,57 @@ namespace XDM.Tests
                         continue;
                     }
 
-                    // The badge sits on a list surface; a pill sits on its own tint
-                    var fills = surfaces;
-                    if (selector.StartsWith(".status-pill", StringComparison.Ordinal))
+                    // The badge sits on the window surface of every scheme
+                    if (!selector.StartsWith(".status-pill", StringComparison.Ordinal))
                     {
-                        var tintMatch = AlphaFillPattern.Match(rule.Body);
-                        var tint = tintMatch.Success ? ResolveColor(tintMatch.Groups[1].Value, tokens) : null;
-                        double alpha = 0;
-                        var parsedAlpha = tintMatch.Success && double.TryParse(tintMatch.Groups[2].Value,
-                            NumberStyles.Float, CultureInfo.InvariantCulture, out alpha);
-                        var composite = tint == null || !parsedAlpha ? null : Composite(tint, alpha, row);
-                        if (composite == null)
+                        foreach (var scheme in schemes)
                         {
-                            failures.Add($"{name}: {selector} has no resolvable pill fill");
-                            continue;
+                            var failure = Failure(name, selector, ink, $"{mode}/{scheme.Id} base",
+                                scheme.BaseSurfaceHex);
+                            if (failure != null)
+                            {
+                                failures.Add(failure);
+                            }
                         }
-                        fills = new List<string> { composite };
+                        continue;
                     }
 
-                    foreach (var fill in fills)
+                    // A pill paints its own fill over the card, the hover tint and
+                    // the accent-tinted selected row, so all three can show through
+                    var fillMatch = BackgroundValuePattern.Match(rule.Body);
+                    var fillValue = fillMatch.Success ? fillMatch.Groups[1].Value.Trim() : "";
+                    var alphaMatch = AlphaFillPattern.Match(fillValue);
+                    var tint = ResolveColor(alphaMatch.Success ? alphaMatch.Groups[1].Value : fillValue, tokens);
+                    double alpha = 1.0;
+                    var parsedAlpha = !alphaMatch.Success || double.TryParse(alphaMatch.Groups[2].Value,
+                        NumberStyles.Float, CultureInfo.InvariantCulture, out alpha);
+                    if (tint == null || !parsedAlpha)
                     {
-                        if (!ThemeContrast.TryContrast(ink, fill, out var ratio)
-                            || ratio < ThemeContrast.MinControlContrast)
+                        failures.Add($"{name}: {selector} has no resolvable pill fill");
+                        continue;
+                    }
+
+                    foreach (var scheme in schemes)
+                    {
+                        var surfaces = new List<(string What, string Hex)>
                         {
-                            failures.Add($"{name}: {selector} {ink} on {fill} is {ratio:0.00}:1");
+                            ("card", scheme.CardBackgroundHex),
+                            ("hover", scheme.HoverBackgroundHex),
+                            ("selected", Composite(scheme.AccentHex, 0.20, view)),
+                        };
+                        foreach (var (what, surface) in surfaces)
+                        {
+                            var fill = surface == null ? null : Composite(tint, alpha, surface);
+                            if (fill == null)
+                            {
+                                failures.Add($"{name}: {selector} {mode}/{scheme.Id} {what} fill is not resolvable");
+                                continue;
+                            }
+                            var failure = Failure(name, selector, ink, $"{mode}/{scheme.Id} {what}", fill);
+                            if (failure != null)
+                            {
+                                failures.Add(failure);
+                            }
                         }
                     }
                 }
