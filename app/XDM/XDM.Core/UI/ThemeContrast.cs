@@ -3,9 +3,10 @@
 // ThemeContrast — WCAG relative-luminance math shared by every frontend, so a
 // colour scheme's accent can never be paired with text that cannot be read.
 // Pure functions only (no UI toolkit). GTK 4 folds InkFor/HoverFor into its
-// accent_foreground and accent_hover tokens and WPF maps InkFor onto
-// AccentForegroundBrush. GTK 3 needs none of it: it leaves every control to
-// Adwaita and tints selections instead of filling them (scripts/theme-native.py).
+// accent_foreground and accent_hover tokens, LinkTextFor into link_text, and
+// WPF maps InkFor onto AccentForegroundBrush. GTK 3 needs none of it: it leaves
+// every control to Adwaita and tints selections instead of filling them
+// (scripts/theme-native.py).
 //
 // The floor is 4.5:1 — WCAG AA for body text. Accent-painted surfaces carry
 // semibold control labels at 11-14px, which is below the 18.66px-bold / 24px
@@ -23,6 +24,8 @@ namespace XDM.Core.UI
         public const double HoverScale = 0.88;
         // How far the pressed state moves the accent when it can stay deeper
         public const double ActiveScale = 0.76;
+        // How many steps a link ink may travel away from its accent before stopping
+        public const int LinkStepLimit = 48;
         // Text on a fill too bright for white, and on a fill too deep for ink
         public const string DarkInkHex = "#1a1a1a";
         public const string LightInkHex = "#ffffff";
@@ -106,6 +109,23 @@ namespace XDM.Core.UI
                 : DarkInkHex;
         }
 
+        // Readable link ink: the accent itself while it clears the floor on every
+        // given surface, then stepped away from those surfaces (darker on a light
+        // tone, lighter on a dark one) until it does
+        public static string LinkTextFor(string accentHex, bool dark, params string[] surfaceHexes)
+        {
+            var candidate = accentHex;
+            for (var step = 0; step <= LinkStepLimit; step++)
+            {
+                if (ReadableOnEvery(candidate, surfaceHexes))
+                {
+                    return candidate;
+                }
+                candidate = Nudge(candidate, underLightInk: !dark);
+            }
+            return candidate;
+        }
+
         // A hover fill that keeps InkFor(accent) readable: the deeper accent while
         // it clears the floor, and a step away from the ink when it cannot
         public static string HoverFor(string accentHex)
@@ -156,6 +176,23 @@ namespace XDM.Core.UI
             // Rounds a scaled channel back into 0-255 (round, not truncate, so the
             // value matches scripts/theme-contrast.py bit for bit)
             int Clamp(double value) => value < 0 ? 0 : value > 255 ? 255 : (int)Math.Round(value);
+        }
+
+        // True when the ink clears the floor on every given surface
+        private static bool ReadableOnEvery(string ink, string[] surfaces)
+        {
+            if (surfaces == null || surfaces.Length == 0)
+            {
+                return true;
+            }
+            foreach (var surface in surfaces)
+            {
+                if (!TryContrast(ink, surface, out var ratio) || ratio < MinControlContrast)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         // Moves a fill one step away from its ink: darker under white, lighter under ink

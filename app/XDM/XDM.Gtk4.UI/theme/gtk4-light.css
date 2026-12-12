@@ -10,6 +10,9 @@
 @define-color accent #3584e4;
 @define-color accent_hover #2f74c9;
 @define-color accent_foreground #ffffff;
+/* Link text derives from the accent but is stepped toward the surface until it
+   clears 4.5:1; ApplyColorScheme rewrites it per scheme (ThemeContrast.LinkTextFor) */
+@define-color link_text #296ab8;
 @define-color row_bg #ffffff;
 @define-color row_hover #f4f4f4;
 @define-color view_bg #ececec;
@@ -155,10 +158,10 @@ dropdown listview > row:selected {
   background-color: alpha(@accent, 0.30);
 }
 
-/* Links and accent-coloured labels */
+/* Links and accent-coloured labels: readable text on the view, not the fill accent */
 link,
 .accent {
-  color: @accent;
+  color: @link_text;
 }
 
 

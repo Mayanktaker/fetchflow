@@ -8,7 +8,10 @@
 //    fills as low as 1.67:1, and the bevel gradient's light end made it worse,
 //  - the GTK 4 accent was applied to native controls while the ink stayed white,
 //  - the GTK 4 extension badge and transfer pills painted 11px status text from
-//    raw hex, measuring as low as 2.79:1 on the view surface.
+//    raw hex, measuring as low as 2.79:1 on the view surface,
+//  - GTK 4 links reused the accent fill as text and measured 3.19:1 on the
+//    default light view (1.82:1 for the mocha accent), instead of deriving
+//    readable ink from the surface they sit on.
 //
 // The floor is 4.5:1 (WCAG AA body text) for labels painted on a scheme accent:
 // the audit showed 11-14px semibold control text is not large text, so it may
@@ -370,6 +373,83 @@ namespace XDM.Tests
 
             Assert.AreEqual(0, failures.Count,
                 "GTK 4 must derive accent ink from the scheme and keep labels readable:\n"
+                + string.Join("\n", failures.Take(20)));
+        }
+
+        // Links are body text on the view, not a label on a fill: reusing the
+        // accent measured 3.19:1 on the default light view and 1.82:1 for the
+        // mocha accent, so the ink must be derived from the surface
+        [TestMethod]
+        public void EverySchemeToneLinkPairClearsControlFloor()
+        {
+            var failures = new List<string>();
+            var schemes = ColorSchemeTable.DarkSchemes
+                .Concat(ColorSchemeTable.LightSchemes)
+                .ToList();
+
+            foreach (var (fileName, dark) in new[]
+            {
+                ("gtk4-light.css", false),
+                ("gtk4-dark.css", true),
+            })
+            {
+                var css = File.ReadAllText(Path.Combine(Gtk4Dir, fileName));
+                var tokens = Tokens(css);
+                var surfaces = new[] { "view_bg", "view_finished_bg", "row_bg" }
+                    .Where(tokens.ContainsKey)
+                    .Select(t => tokens[t])
+                    .ToList();
+                Assert.IsTrue(surfaces.Count > 0, $"{fileName}: no view surface tokens");
+
+                // Both stylesheets must declare the token and paint links from it;
+                // its static value is the tone's default-scheme fallback until
+                // ApplyColorScheme rewrites it per scheme at load time
+                if (!tokens.TryGetValue("link_text", out var fallback))
+                {
+                    failures.Add($"{fileName}: @link_text is not declared");
+                }
+
+                var linkRule = Parse(css).FirstOrDefault(r => r.Selectors.Contains("link", StringComparer.Ordinal));
+                if (linkRule == null)
+                {
+                    failures.Add($"{fileName}: no link rule");
+                }
+                else if (!linkRule.Selectors.Contains(".accent", StringComparer.Ordinal)
+                    || !Regex.IsMatch(linkRule.Body, @"(?<![\w-])color:\s*@link_text\s*;"))
+                {
+                    failures.Add($"{fileName}: link/.accent ink is not @link_text");
+                }
+
+                if (fallback != null)
+                {
+                    foreach (var surface in surfaces)
+                    {
+                        if (!ThemeContrast.TryContrast(fallback, surface, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{fileName}: static link_text {fallback} on {surface} is {ratio:0.00}:1");
+                        }
+                    }
+                }
+
+                // The runtime derivation must clear the floor for every scheme
+                // accent in this tone, including the cross-tone cases measured
+                foreach (var scheme in schemes)
+                {
+                    var ink = ThemeContrast.LinkTextFor(scheme.AccentHex, dark, surfaces.ToArray());
+                    foreach (var surface in surfaces)
+                    {
+                        if (!ThemeContrast.TryContrast(ink, surface, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{fileName}: {scheme.Id} link {ink} on {surface} is {ratio:0.00}:1");
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "link ink must be derived from the surface and clear the control floor:\n"
                 + string.Join("\n", failures.Take(20)));
         }
 

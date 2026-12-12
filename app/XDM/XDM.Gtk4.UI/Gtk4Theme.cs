@@ -131,7 +131,7 @@ namespace XDM.Gtk4UI
         }
 
         // Rewrites the scheme tokens shared with GTK 3 and WPF: the accent, the
-        // readable ink for text painted on it, its hover, and the card surfaces.
+        // readable ink for labels on it and for links, its hover, and the card surfaces.
         private static string ApplyColorScheme(string css, bool dark)
         {
             try
@@ -161,6 +161,12 @@ namespace XDM.Gtk4UI
                 css = ReplaceToken(css, "accent", accentHex);
                 css = ReplaceToken(css, "accent_hover", ThemeContrast.HoverFor(accentHex));
                 css = ReplaceToken(css, "accent_foreground", ThemeContrast.InkFor(accentHex));
+                // Links are text on the view, not a fill: derive ink from every
+                // surface the stylesheet paints so the accent never goes unreadable
+                var viewBg = ReadToken(css, "view_bg") ?? scheme.BaseSurfaceHex;
+                var viewFinishedBg = ReadToken(css, "view_finished_bg") ?? scheme.CardBackgroundHex;
+                css = ReplaceToken(css, "link_text", ThemeContrast.LinkTextFor(
+                    accentHex, dark, viewBg, viewFinishedBg, scheme.CardBackgroundHex));
                 css = ReplaceToken(css, "row_bg", scheme.CardBackgroundHex);
                 css = ReplaceToken(css, "row_hover", scheme.HoverBackgroundHex);
                 return css;
@@ -207,6 +213,14 @@ namespace XDM.Gtk4UI
             return System.Text.RegularExpressions.Regex.Replace(
                 css, @"@define-color " + token + @" #[0-9a-fA-F]{3,8};",
                 $"@define-color {token} {value};");
+        }
+
+        // Reads one @define-color token's hex value, or null when it is absent
+        private static string? ReadToken(string css, string token)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(
+                css, @"@define-color " + token + @" (#[0-9a-fA-F]{3,8});");
+            return match.Success ? match.Groups[1].Value : null;
         }
 
         // Loads the mode's stylesheet and swaps the display provider
