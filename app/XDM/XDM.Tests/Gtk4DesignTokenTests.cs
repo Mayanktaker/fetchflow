@@ -260,6 +260,16 @@ namespace XDM.Tests
             {
                 failures.Add("ApplyColorScheme derives @link_text from the stylesheet surfaces, not the scheme");
             }
+            // ...and the surfaces themselves must come from the shared mapping and
+            // the shared muted derivation, not an inlined (or inverted) hex
+            if (!body.Contains("ColorSchemeTable.ListSurfaces("))
+            {
+                failures.Add("ApplyColorScheme does not map its surfaces through ColorSchemeTable.ListSurfaces");
+            }
+            if (!body.Contains("ThemeContrast.MutedTextFor("))
+            {
+                failures.Add("ApplyColorScheme does not derive @meta_text through ThemeContrast.MutedTextFor");
+            }
 
             // Both stylesheets expose the three tokens; their static values remain
             // the pre-scheme fallback, so their readability is covered separately
