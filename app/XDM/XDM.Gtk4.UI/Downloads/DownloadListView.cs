@@ -96,6 +96,8 @@ namespace XDM.Gtk4UI.Downloads
             view = ListView.New(selection, factory);
             view.AddCssClass("download-list");
             view.ShowSeparators = false;
+            // Tab enters the selected row (and its actions), not always row 0
+            view.TabBehavior = ListTabBehavior.Item;
             // Leave a strip so the overlay scrollbar never sits on a card
             view.MarginEnd = 8;
             view.Hexpand = true;
@@ -703,6 +705,7 @@ namespace XDM.Gtk4UI.Downloads
         }
 
         // Readable accent for inline search markup on the row card/hover surface
+        // and on the accent-tinted selected row it is highlighted in
         private static string ReadableSearchAccent()
         {
             var (r, g, b) = Gtk4IconHelper.CurrentAccent();
@@ -710,8 +713,10 @@ namespace XDM.Gtk4UI.Downloads
             var dark = Gtk4Theme.IsDarkActive;
             var index = ColorSchemeTable.ClampSchemeIndex(dark, Config.Instance.ColorScheme);
             var scheme = ColorSchemeTable.GetScheme(dark, index);
+            var (viewBg, _) = ColorSchemeTable.ListSurfaces(scheme);
+            var selected = ThemeContrast.Composite(accent, 0.20, viewBg);
             return ThemeContrast.LinkTextFor(accent, dark,
-                scheme.CardBackgroundHex, scheme.HoverBackgroundHex);
+                scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selected);
         }
 
         // Row-local shortcut: open a finished file, or pause/resume the transfer

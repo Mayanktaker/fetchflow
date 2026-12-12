@@ -29,9 +29,13 @@ namespace XDM.Gtk4UI
         private const string LightCss = "gtk4-light.css";
         // Same provider priority as the GTK 3 frontend
         private const uint ProviderPriority = 800;
+        // Style class that stops the title pulse when the desktop asks for less motion
+        public const string ReduceMotionClass = "reduce-motion";
 
         // Provider currently attached to the display (removed on swap)
         private static CssProvider? currentProvider;
+        // Guards against subscribing to gtk-enable-animations more than once
+        private static bool motionListening;
 
         // libadwaita style manager driving dark/light and the session preference
         private static Adw.StyleManager? styleManager;
@@ -91,6 +95,7 @@ namespace XDM.Gtk4UI
             };
 
             Apply(anchor.GetDisplay() ?? Gdk.Display.GetDefault(), manager.Dark);
+            ApplyMotionPreference(anchor);
         }
 
         // Flips dark/light and persists the choice, which ends Follow System
@@ -175,9 +180,12 @@ namespace XDM.Gtk4UI
                 var (viewBg, viewFinishedBg) = ColorSchemeTable.ListSurfaces(scheme);
                 css = ReplaceToken(css, "view_bg", viewBg);
                 css = ReplaceToken(css, "view_finished_bg", viewFinishedBg);
+                // The selected download row paints alpha(accent, 0.20) over the list
+                // view, so meta ink has to clear the floor on that composite too
+                var selectedBg = ThemeContrast.Composite(accentHex, 0.20, viewBg);
                 css = ReplaceToken(css, "meta_text", ThemeContrast.MutedTextFor(
                     dark, viewBg, viewFinishedBg,
-                    scheme.CardBackgroundHex, scheme.HoverBackgroundHex));
+                    scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selectedBg));
                 // Links are text, not a fill: derive ink from the surfaces this
                 // stylesheet controls — view, finished view, row card and hover —
                 // so the accent never goes unreadable on them. Adwaita's own
@@ -247,6 +255,68 @@ namespace XDM.Gtk4UI
             {
                 Console.Error.WriteLine("GTK 4 text scale unavailable: " + ex.Message);
                 return 1.0;
+            }
+        }
+
+        // Applies the reduced-motion class to one window and subscribes to the
+        // setting, so the pulse stops below GTK 4.21.1 where the media query is a
+        // non-fatal parse error and never takes effect
+        public static void ApplyMotionPreference(Widget window)
+        {
+            SetMotionClass(window, !AnimationsEnabled);
+            EnsureMotionListener();
+        }
+
+        // True unless the user (or desktop) turned GTK animations off
+        private static bool AnimationsEnabled => Settings.GetDefault()?.GtkEnableAnimations ?? true;
+
+        // Adds or removes the reduced-motion class on one window
+        private static void SetMotionClass(Widget window, bool reduce)
+        {
+            if (reduce)
+            {
+                window.AddCssClass(ReduceMotionClass);
+            }
+            else
+            {
+                window.RemoveCssClass(ReduceMotionClass);
+            }
+        }
+
+        // Subscribes once so toggling gtk-enable-animations re-applies the class live
+        private static void EnsureMotionListener()
+        {
+            if (motionListening)
+            {
+                return;
+            }
+            var settings = Settings.GetDefault();
+            if (settings == null)
+            {
+                return;
+            }
+            settings.OnNotify += (_, args) =>
+            {
+                if (args.Pspec.GetName() == "gtk-enable-animations")
+                {
+                    ApplyMotionToToplevels();
+                }
+            };
+            motionListening = true;
+        }
+
+        // Re-applies the preference to every open toplevel window
+        private static void ApplyMotionToToplevels()
+        {
+            var reduce = !AnimationsEnabled;
+            using var toplevels = Window.GetToplevels();
+            var count = toplevels.GetNItems();
+            for (uint i = 0; i < count; i++)
+            {
+                if (toplevels.GetObject(i) is Widget window)
+                {
+                    SetMotionClass(window, reduce);
+                }
             }
         }
 

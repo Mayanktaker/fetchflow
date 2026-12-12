@@ -305,7 +305,23 @@ namespace XDM.Tests
         private static string[] SchemeSurfaces(ColorSchemeDefinition scheme)
         {
             var (viewBg, viewFinishedBg) = ColorSchemeTable.ListSurfaces(scheme);
-            return new[] { viewBg, viewFinishedBg, scheme.CardBackgroundHex, scheme.HoverBackgroundHex };
+            return new[]
+            {
+                viewBg, viewFinishedBg, scheme.CardBackgroundHex, scheme.HoverBackgroundHex,
+                Composite(scheme.AccentHex, 0.20, viewBg),
+            };
+        }
+
+        // Blends a translucent fill over an opaque surface as GTK alpha() does
+        private static string Composite(string fillHex, double alpha, string surfaceHex)
+        {
+            if (!ThemeContrast.TryParseHex(fillHex, out var fr, out var fg, out var fb)
+                || !ThemeContrast.TryParseHex(surfaceHex, out var sr, out var sg, out var sb))
+                return null;
+            return $"#{Blend(fr, sr):x2}{Blend(fg, sg):x2}{Blend(fb, sb):x2}";
+
+            // One rounded channel of the composite
+            int Blend(int fill, int surface) => (int)Math.Round(fill * alpha + surface * (1 - alpha));
         }
 
         // D4: a scheme switch must repaint the list surfaces, not leave the neutral
@@ -388,6 +404,11 @@ namespace XDM.Tests
             {
                 failures.Add("ApplyColorScheme does not derive @meta_text through ThemeContrast.MutedTextFor");
             }
+            // The selected row tint is one of the surfaces the muted ink must clear
+            if (!body.Contains("ThemeContrast.Composite("))
+            {
+                failures.Add("ApplyColorScheme does not measure the selected-row tint it composites");
+            }
 
             // Both stylesheets expose the three tokens; their static values remain
             // the pre-scheme fallback, so their readability is covered separately
@@ -411,7 +432,7 @@ namespace XDM.Tests
             // Midnight Violet pair is the drift the audit measured
             var defaultDark = ColorSchemeTable.GetScheme(true, ColorSchemeTable.DefaultDarkSchemeIndex);
             var defaultLight = ColorSchemeTable.GetScheme(false, ColorSchemeTable.DefaultLightSchemeIndex);
-            Assert.AreEqual("#9a9a9a", ThemeContrast.MutedTextFor(true, SchemeSurfaces(defaultDark)));
+            Assert.AreEqual("#a2a2a2", ThemeContrast.MutedTextFor(true, SchemeSurfaces(defaultDark)));
             Assert.AreEqual("#5f5f5f", ThemeContrast.MutedTextFor(false, SchemeSurfaces(defaultLight)));
             var violet = ColorSchemeTable.ListSurfaces(ColorSchemeTable.DarkSchemes[1]);
             Assert.AreEqual("#1c1928", violet.ViewBg, "Midnight Violet view must match GTK 3");
@@ -440,6 +461,99 @@ namespace XDM.Tests
                 CollectionAssert.AreEquivalent(expected.ToList(), tokens.ToList(),
                     name + " declares a different token set than " + sets[0].Name);
             }
+        }
+
+        // Reduced motion must be gated in code: prefers-reduced-motion only parses on
+        // GTK 4.21.1+, so Ubuntu 24.04's 4.14 ignored the media query and kept pulsing
+        [TestMethod]
+        public void EveryGtk4Theme_GatesReducedMotionInCodeAndCss()
+        {
+            var failures = new List<string>();
+
+            foreach (var file in Directory.GetFiles(Gtk4Dir, "gtk4-*.css"))
+            {
+                var name = Path.GetFileName(file);
+                var css = StripComments(File.ReadAllText(file));
+                if (!Regex.IsMatch(css, @"\.reduce-motion\s+\.title-pulse\s*\{[^}]*animation:\s*none\s*;"))
+                {
+                    failures.Add($"{name}: no .reduce-motion .title-pulse animation: none rule");
+                }
+            }
+
+            var source = File.ReadAllText(Path.Combine(Root, "app", "XDM", "XDM.Gtk4.UI", "Gtk4Theme.cs"));
+            if (!source.Contains("GtkEnableAnimations", StringComparison.Ordinal))
+            {
+                failures.Add("Gtk4Theme does not read Gtk.Settings.GtkEnableAnimations");
+            }
+            if (!Regex.IsMatch(source, @"ReduceMotionClass\s*=\s*""reduce-motion"""))
+            {
+                failures.Add("Gtk4Theme does not define the reduce-motion class name");
+            }
+            if (!Regex.IsMatch(source, @"AddCssClass\(ReduceMotionClass\)"))
+            {
+                failures.Add("Gtk4Theme never adds the reduce-motion class");
+            }
+            if (!Regex.IsMatch(source, @"ApplyMotionPreference\(anchor\)"))
+            {
+                failures.Add("Gtk4Theme.ApplyMode never applies the motion preference");
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "reduced motion must work on every supported GTK 4 release:\n"
+                + string.Join("\n", failures));
+        }
+
+        // Tab must enter the selected download row, not always the first row
+        [TestMethod]
+        public void Gtk4DownloadRows_UseItemTabBehavior()
+        {
+            var path = Path.Combine(Root, "app", "XDM", "XDM.Gtk4.UI", "Downloads", "DownloadListView.cs");
+            var source = File.ReadAllText(path);
+            Assert.IsTrue(Regex.IsMatch(source, @"view\.TabBehavior\s*=\s*ListTabBehavior\.Item\s*;"),
+                "the download list must tab into the selected row (ListTabBehavior.Item)");
+        }
+
+        // The inline search highlight sits on the selected row tint as well, so its
+        // ink must clear the floor there (the hover case was ledgered at 4.20:1)
+        [TestMethod]
+        public void EveryGtk4Scheme_SearchHighlightClearsTheSelectedRow()
+        {
+            var path = Path.Combine(Root, "app", "XDM", "XDM.Gtk4.UI", "Downloads", "DownloadListView.cs");
+            var source = File.ReadAllText(path);
+            var start = source.IndexOf("private static string ReadableSearchAccent", StringComparison.Ordinal);
+            Assert.IsTrue(start >= 0, "DownloadListView.ReadableSearchAccent was not found");
+            var end = source.IndexOf("\n        }", start, StringComparison.Ordinal);
+            Assert.IsTrue(end > start, "ReadableSearchAccent has no method close");
+            var body = source.Substring(start, end - start);
+
+            Assert.IsTrue(body.Contains("ThemeContrast.Composite(", StringComparison.Ordinal)
+                && body.Contains("ColorSchemeTable.ListSurfaces(", StringComparison.Ordinal),
+                "ReadableSearchAccent must measure the selected-row tint, not only card/hover");
+
+            var failures = new List<string>();
+            foreach (var dark in new[] { false, true })
+            {
+                foreach (var scheme in dark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes)
+                {
+                    var (viewBg, _) = ColorSchemeTable.ListSurfaces(scheme);
+                    var selected = Composite(scheme.AccentHex, 0.20, viewBg);
+                    var ink = ThemeContrast.LinkTextFor(scheme.AccentHex, dark,
+                        scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selected);
+                    foreach (var surface in new[]
+                             { scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selected })
+                    {
+                        if (!ThemeContrast.TryContrast(ink, surface, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{scheme.Id}: search ink {ink} on {surface} is {ratio:0.00}:1");
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "the search highlight must clear the floor on the selected row:\n"
+                + string.Join("\n", failures.Take(20)));
         }
     }
 }

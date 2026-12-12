@@ -191,8 +191,32 @@ namespace XDM.Core.UI
             return $"#{Clamp(r * factor):x2}{Clamp(g * factor):x2}{Clamp(b * factor):x2}";
 
             // Rounds a scaled channel back into 0-255 (round, not truncate, so the
-            // value matches scripts/theme-contrast.py bit for bit)
+            // value matches scripts/theme-native.py bit for bit)
             int Clamp(double value) => value < 0 ? 0 : value > 255 ? 255 : (int)Math.Round(value);
+        }
+
+        // Paints a translucent fill over an opaque surface and returns the flattened
+        // hex, the way GTK's alpha() composites a selected-row tint over its view
+        public static string Composite(string fillHex, double alpha, string surfaceHex)
+        {
+            if (alpha <= 0)
+            {
+                return surfaceHex;
+            }
+            if (alpha >= 1)
+            {
+                return fillHex;
+            }
+            if (!TryParseHex(fillHex, out var fr, out var fg, out var fb)
+                || !TryParseHex(surfaceHex, out var br, out var bg, out var bb))
+            {
+                return surfaceHex;
+            }
+            return $"#{Blend(fr, br):x2}{Blend(fg, bg):x2}{Blend(fb, bb):x2}";
+
+            // One blended channel, rounded the way the GTK 4 alpha tint composites
+            int Blend(int fill, int surface) =>
+                (int)Math.Round(fill * alpha + surface * (1 - alpha));
         }
 
         // True when the ink clears the floor on every given surface

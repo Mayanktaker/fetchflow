@@ -416,9 +416,11 @@ def main():
         off = off_scale(css, spacing, type_scale)
         if off:
             raise SystemExit(f"{s['css']}: off-scale values: " + ', '.join(sorted(set(off))))
-        # Guard: the generated selection must stay readable with its own ink
+        # Guard: the generated selection must stay readable with its own ink.
+        # Same 4.5:1 floor ThemeContrast uses; a tinted selection row is a text
+        # surface like any other, so it may not lean on the 3.0:1 large-text floor.
         sel = mix(s['accent'], s['card'], 0.20)
-        if cr(t['ink'], sel) < 3.2:
+        if cr(t['ink'], sel) < FLOOR:
             raise SystemExit(f"selection tint unreadable in {s['css']}: "
                              f"{t['ink']} on {sel} = {cr(t['ink'], sel):.2f}:1")
         # Guard: the primary action's label must read on accent, hover and active

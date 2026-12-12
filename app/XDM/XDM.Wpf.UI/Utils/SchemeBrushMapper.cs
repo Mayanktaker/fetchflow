@@ -31,6 +31,7 @@ namespace XDM.Wpf.UI.Utils
             "CategoryMouseOverBackground",
             "CategoryHighlight",
             "ListViewSelectedBackcolor",
+            "ListViewSelectedForecolor",
             SystemColors.HighlightBrushKey,
             "ListViewMouseOverBackcolor",
             "TabSelectionColor",

@@ -13,8 +13,8 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Name="MsgSuccess" Grid.Row="0" Text="{StaticResource MSG_EXT_INSTALL_SUCCESS}" Margin="10,20" TextWrapping="Wrap" TextAlignment="Center" FontSize="17" Foreground="DodgerBlue"/>
-        <TextBlock Name="MsgFail" Grid.Row="0" Text="{StaticResource MSG_EXT_INSTALL_FAIL}" Margin="10,20" TextWrapping="Wrap" TextAlignment="Center" FontSize="17" Foreground="RosyBrown" />
+        <TextBlock Name="MsgSuccess" Grid.Row="0" Text="{StaticResource MSG_EXT_INSTALL_SUCCESS}" Margin="10,20" TextWrapping="Wrap" TextAlignment="Center" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SuccessForecolor}"/>
+        <TextBlock Name="MsgFail" Grid.Row="0" Text="{StaticResource MSG_EXT_INSTALL_FAIL}" Margin="10,20" TextWrapping="Wrap" TextAlignment="Center" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource FailureForecolor}" />
         <TextBlock Name="MsgInfo" Grid.Row="1" Text="{StaticResource MSG_EXT_PIN}" Margin="10" TextWrapping="Wrap" TextAlignment="Center" />
         <Image Name="Img" Grid.Row="2"/>
     </Grid>

@@ -64,6 +64,10 @@ namespace XDM.Tests
         private static readonly Regex CommentPattern = new Regex(@"/\*.*?\*/", RegexOptions.Singleline);
         private static readonly Regex BackgroundPattern =
             new Regex(@"(?<![\w-])background-color\s*:\s*(#[0-9a-fA-F]{3,8})\s*;");
+        // A background that may be a token, so a token-filled rule can still be a
+        // surface for the text painted on it
+        private static readonly Regex TokenBackgroundPattern =
+            new Regex(@"(?<![\w-])background-color\s*:\s*(@[\w-]+|#[0-9a-fA-F]{3,8})\s*;");
         private static readonly Regex ColorPattern =
             new Regex(@"(?<![\w-])color\s*:\s*(#[0-9a-fA-F]{3,8})\s*;");
         private static readonly Regex GradientPattern = new Regex(@"linear-gradient\([^)]*\)");
@@ -77,6 +81,9 @@ namespace XDM.Tests
         // A translucent fill, so pill ink is measured on the composite it sits on
         private static readonly Regex AlphaFillPattern =
             new Regex(@"alpha\(\s*([^,]+?)\s*,\s*([0-9.]+)\s*\)");
+        // A translucent text ink, so an alpha() label is measured on its composite
+        private static readonly Regex AlphaTextPattern =
+            new Regex(@"(?<![\w-])color\s*:\s*alpha\(\s*@([\w-]+)\s*,\s*([0-9.]+)\s*\)\s*;");
 
         // Splits a stylesheet into blocks, with comments removed from selectors
         private static List<Rule> Parse(string css)
@@ -117,7 +124,7 @@ namespace XDM.Tests
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var rule in rules)
             {
-                var matches = BackgroundPattern.Matches(rule.Body);
+                var matches = TokenBackgroundPattern.Matches(rule.Body);
                 if (matches.Count == 0) continue;
                 foreach (var selector in rule.Selectors)
                 {
@@ -311,16 +318,46 @@ namespace XDM.Tests
                     ? tokens[value.Substring(1)]
                     : null;
 
+            // The surface the rule's text sits on: its own fill, the same selector's
+            // earlier fill, or the closest ancestor selector's fill (a count label
+            // inside a selected row inherits the row's accent)
+            string SurfaceFor(Rule rule)
+            {
+                var ownBackground = TokenBackgroundPattern.Matches(rule.Body);
+                if (ownBackground.Count > 0)
+                {
+                    var value = ownBackground[ownBackground.Count - 1].Groups[1].Value.Trim();
+                    return Resolve(value) ?? value;
+                }
+                foreach (var selector in rule.Selectors)
+                {
+                    if (backgrounds.TryGetValue(selector, out var value))
+                    {
+                        return Resolve(value) ?? value;
+                    }
+                }
+                foreach (var selector in rule.Selectors)
+                {
+                    var ancestor = selector;
+                    int cut;
+                    while ((cut = ancestor.LastIndexOf(' ')) > 0)
+                    {
+                        ancestor = ancestor.Substring(0, cut).TrimEnd(' ', '>');
+                        if (backgrounds.TryGetValue(ancestor, out var value))
+                        {
+                            return Resolve(value) ?? value;
+                        }
+                    }
+                }
+                return null;
+            }
+
             foreach (var rule in rules)
             {
                 if (rule.Selectors.Any(s => s.EndsWith(":disabled") || s.EndsWith(":backdrop")))
                     continue;
 
-                var own = BackgroundPattern.Matches(rule.Body);
-                var solid = own.Count > 0
-                    ? Resolve(own[own.Count - 1].Groups[1].Value.Trim()) ?? own[own.Count - 1].Groups[1].Value
-                    : rule.Selectors.Where(s => backgrounds.ContainsKey(s))
-                        .Select(s => Resolve(backgrounds[s])).FirstOrDefault(v => v != null);
+                var solid = SurfaceFor(rule);
                 if (solid == null)
                     continue;
 
@@ -336,6 +373,26 @@ namespace XDM.Tests
                         .Min();
                     if (worst < floor)
                         failures.Add($"{name}: {rule.Selectors[0]} {resolved} on {fills[0]} is {worst:0.00}:1");
+                }
+
+                // A translucent label is painted as its composite over the surface, so
+                // alpha(@ink, 0.85) must be measured, not resolved to the plain token
+                foreach (Match translucent in AlphaTextPattern.Matches(rule.Body))
+                {
+                    var token = translucent.Groups[1].Value;
+                    if (!tokens.TryGetValue(token, out var ink)
+                        || !double.TryParse(translucent.Groups[2].Value, NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out var alpha))
+                    {
+                        continue;
+                    }
+                    var fill = Composite(ink, alpha, solid);
+                    if (fill == null) continue;
+                    if (!ThemeContrast.TryContrast(fill, solid, out var ratio) || ratio < floor)
+                    {
+                        failures.Add($"{name}: {rule.Selectors[0]} alpha(@{token}, {alpha:0.##}) = {fill} "
+                            + $"on {solid} is {ratio:0.00}:1");
+                    }
                 }
             }
             return failures;
@@ -483,7 +540,8 @@ namespace XDM.Tests
         }
 
         // The muted row meta text is body copy, so it needs the stricter floor on
-        // both list surfaces (it was 3.88:1 on the finished list before the fix)
+        // both list surfaces and on the accent-tinted selected row (it was 3.88:1
+        // on the finished list, then 4.01-4.44:1 on the selected tint)
         [TestMethod]
         public void EveryGtk4Theme_MutedTextClearsBodyFloor()
         {
@@ -493,6 +551,8 @@ namespace XDM.Tests
                 var name = Path.GetFileName(file);
                 var css = File.ReadAllText(file);
                 var tokens = Tokens(css);
+                var isDark = name.Contains("dark", StringComparison.OrdinalIgnoreCase);
+                if (!tokens.TryGetValue("accent", out var accent)) continue;
                 if (!tokens.TryGetValue("meta_text", out var meta)) continue;
 
                 var surfaces = new List<string>();
@@ -501,15 +561,97 @@ namespace XDM.Tests
                     if (tokens.TryGetValue(surface, out var value)) surfaces.Add(value);
                 }
 
+                // The selected row paints alpha(accent, 0.20) over the list view
+                if (tokens.TryGetValue("view_bg", out var view))
+                {
+                    surfaces.Add(Composite(accent, 0.20, view));
+                }
+
                 foreach (var surface in surfaces)
                 {
                     if (!ThemeContrast.TryContrast(meta, surface, out var ratio) || ratio < FieldFloor)
-                        failures.Add($"{name}: meta_text {meta} on {surface} {surface} is {ratio:0.00}:1");
+                        failures.Add($"{name}: meta_text {meta} on {surface} is {ratio:0.00}:1");
+                }
+
+                // The runtime derivation must clear the floor for every scheme tone
+                // on the same surfaces, selected tint included
+                var schemes = isDark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes;
+                foreach (var scheme in schemes)
+                {
+                    var (viewBg, viewFinishedBg) = ColorSchemeTable.ListSurfaces(scheme);
+                    var selected = Composite(scheme.AccentHex, 0.20, viewBg);
+                    var derived = ThemeContrast.MutedTextFor(isDark, viewBg, viewFinishedBg,
+                        scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selected);
+                    foreach (var surface in new[]
+                             { viewBg, viewFinishedBg, scheme.CardBackgroundHex, scheme.HoverBackgroundHex, selected })
+                    {
+                        if (!ThemeContrast.TryContrast(derived, surface, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{name}: {scheme.Id} meta {derived} on {surface} is {ratio:0.00}:1");
+                        }
+                    }
                 }
             }
 
             Assert.AreEqual(0, failures.Count,
-                "muted row text must clear the body-text floor:\n" + string.Join("\n", failures));
+                "muted row text must clear the body-text floor, selected tint included:\n"
+                + string.Join("\n", failures.Take(20)));
+        }
+
+        // The sidebar count on the accent-filled selected row reuses the row's ink;
+        // a 0.85 alpha dimmed it to 3.70:1 in 10 of 14 schemes
+        [TestMethod]
+        public void EveryGtk4Scheme_SelectedSidebarCountClearsTheFloor()
+        {
+            var failures = new List<string>();
+            foreach (var (fileName, dark) in new[]
+            {
+                ("gtk4-light.css", false),
+                ("gtk4-dark.css", true),
+            })
+            {
+                var css = File.ReadAllText(Path.Combine(Gtk4Dir, fileName));
+                var tokens = Tokens(css);
+                var countRule = Parse(css).FirstOrDefault(r =>
+                    r.Selectors.Any(s => s.Contains("row:selected .sidebar-count", StringComparison.Ordinal)));
+                if (countRule == null)
+                {
+                    failures.Add($"{fileName}: no selected-row .sidebar-count rule");
+                    continue;
+                }
+
+                var inkValue = TextColorPattern.Match(countRule.Body).Groups[1].Value.Trim();
+                if (inkValue != "@accent_foreground")
+                {
+                    failures.Add($"{fileName}: selected .sidebar-count ink is '{inkValue}', "
+                        + "not the plain @accent_foreground");
+                }
+
+                if (tokens.TryGetValue("accent", out var accent)
+                    && tokens.TryGetValue("accent_foreground", out var ink)
+                    && (!ThemeContrast.TryContrast(ink, accent, out var staticRatio)
+                        || staticRatio < LabelFloor))
+                {
+                    failures.Add($"{fileName}: static count ink {ink} on {accent} is {staticRatio:0.00}:1");
+                }
+
+                var schemes = dark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes;
+                foreach (var scheme in schemes)
+                {
+                    var derived = ThemeContrast.InkFor(scheme.AccentHex);
+                    if (!ThemeContrast.TryContrast(derived, scheme.AccentHex, out var ratio)
+                        || ratio < LabelFloor)
+                    {
+                        failures.Add($"{fileName}: {scheme.Id} count ink {derived} on "
+                            + $"{scheme.AccentHex} is {ratio:0.00}:1");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "the selected sidebar count must reuse the row's readable ink:\n"
+                + string.Join("\n", failures.Take(20)));
         }
 
         // Pills sit on row cards whose card, hover and selected fills differ per

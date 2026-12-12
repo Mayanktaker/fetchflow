@@ -50,6 +50,12 @@ namespace XDM.Tests
         // The scheme layer that recolors the category rail at runtime
         private static string ThemeManagerSource =>
             Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Utils", "WpfThemeManager.cs");
+        private static string BrushMapperSource =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Utils", "SchemeBrushMapper.cs");
+        private static string ListViewStylesFile =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Resources", "ListViewStyles.xaml");
+        private static string Page4File =>
+            Path.Combine(Root, "app", "XDM", "XDM.Wpf.UI", "Dialogs", "ChromeIntegrator", "Page4.xaml");
 
         // The system window surface key the light/dark skins override
         private const string WindowBrushKey = "{x:Static SystemColors.WindowBrushKey }";
@@ -409,6 +415,132 @@ namespace XDM.Tests
             Assert.AreEqual(0, ringProblems.Count,
                 "a focus ring must be inset and clear the 3:1 non-text floor:\n"
                 + string.Join("\n", ringProblems));
+        }
+
+        // The selected download row is an ActiveBackgroundHex tint, not the solid
+        // accent, so it must use the selected-row ink: the accent ink measured
+        // 1.40-1.65:1 on all seven dark tints after the 4.5 floor raise
+        [TestMethod]
+        public void WpfSelectedDownloadRows_UseSchemeReadableInk()
+        {
+            var failures = new List<string>();
+
+            // The selected trigger must not paint the accent fill's ink on the tint
+            var styles = File.ReadAllText(ListViewStylesFile);
+            var selected = Regex.Match(styles,
+                @"<Trigger\s+Property=""IsSelected""[^>]*>(.*?)</Trigger>", RegexOptions.Singleline);
+            Assert.IsTrue(selected.Success, "ListViewStyles.xaml: no IsSelected trigger");
+            if (!Regex.IsMatch(selected.Groups[1].Value,
+                    @"<Setter\s+Property=""Foreground""\s+Value=""\{DynamicResource\s+ListViewSelectedForecolor\}"""))
+            {
+                failures.Add("ListViewStyles: the selected row does not use ListViewSelectedForecolor");
+            }
+            if (Regex.IsMatch(selected.Groups[1].Value,
+                    @"<Setter\s+Property=""Foreground""\s+Value=""\{DynamicResource\s+AccentForegroundBrush\}"""))
+            {
+                failures.Add("ListViewStyles: the selected row still reuses AccentForegroundBrush");
+            }
+
+            // ...and the key must be recolored from the tint through the scheme layer
+            if (!File.ReadAllText(BrushMapperSource)
+                    .Contains("\"ListViewSelectedForecolor\"", StringComparison.Ordinal))
+            {
+                failures.Add("SchemeBrushMapper: ListViewSelectedForecolor is not a scheme override key");
+            }
+            var manager = File.ReadAllText(ThemeManagerSource);
+            if (!Regex.IsMatch(manager,
+                    @"targets\[""ListViewSelectedForecolor""\]\s*=\s*SchemeBrushMapper\.ParseColor\(\s*"
+                    + @"ThemeContrast\.InkFor\(scheme\.ActiveBackgroundHex\)\)"))
+            {
+                failures.Add("WpfThemeManager: selected-row ink is not derived from ActiveBackgroundHex");
+            }
+
+            // Static skin fallbacks and the runtime derivation must both clear the floor
+            // on every scheme the skin can show
+            foreach (var name in new[] { "DarkTheme.xaml", "LightTheme.xaml" })
+            {
+                var xaml = File.ReadAllText(Path.Combine(ThemeDir, name));
+                var isDark = name.StartsWith("Dark", StringComparison.Ordinal);
+                var staticInk = Resolve(BrushColor(xaml, "ListViewSelectedForecolor"));
+                Assert.IsNotNull(staticInk, $"{name}: ListViewSelectedForecolor is not declared");
+
+                foreach (var scheme in isDark ? ColorSchemeTable.DarkSchemes : ColorSchemeTable.LightSchemes)
+                {
+                    var derived = ThemeContrast.InkFor(scheme.ActiveBackgroundHex);
+                    foreach (var (what, ink) in new[]
+                             { ("static", staticInk), ("derived", derived) })
+                    {
+                        if (!ThemeContrast.TryContrast(ink, scheme.ActiveBackgroundHex, out var ratio)
+                            || ratio < ThemeContrast.MinControlContrast)
+                        {
+                            failures.Add($"{name}: {what} selected ink {ink} on {scheme.DisplayName} "
+                                + $"{scheme.ActiveBackgroundHex} is {ratio:0.00}:1 "
+                                + $"(< {ThemeContrast.MinControlContrast:0.0})");
+                        }
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "the selected download row must keep its labels readable on the scheme tint:\n"
+                + string.Join("\n", failures));
+        }
+
+        // Page4 painted success/failure text in DodgerBlue (2.94:1) and RosyBrown
+        // (2.54:1) on the window, below the 4.5:1 floor Task 9 applied to the skins
+        [TestMethod]
+        public void WpfDialogStatusText_UsesReadableThemeBrushes()
+        {
+            var xaml = File.ReadAllText(Page4File);
+            var failures = new List<string>();
+            var lines = new[]
+            {
+                ("MsgSuccess", "SuccessForecolor"),
+                ("MsgFail", "FailureForecolor"),
+            };
+
+            foreach (var (name, key) in lines)
+            {
+                var block = Regex.Match(xaml,
+                    @"<TextBlock\b[^>]*Name=""" + name + @"""[^>]*/>").Value;
+                Assert.IsTrue(block.Length > 0, $"Page4.xaml: {name} TextBlock is missing");
+                if (!Regex.IsMatch(block, @"Foreground=""\{DynamicResource\s+" + key + @"\}"""))
+                {
+                    failures.Add($"Page4: {name} does not use the {key} theme brush");
+                }
+                // A named or literal colour wins over the theme and cannot follow the skin
+                if (Regex.IsMatch(block, @"Foreground=""(?!#|\{)"))
+                {
+                    failures.Add($"Page4: {name} still paints a fixed foreground colour");
+                }
+            }
+
+            // Both status brushes must read on the window surface of their own skin
+            foreach (var name in new[] { "DarkTheme.xaml", "LightTheme.xaml" })
+            {
+                var theme = File.ReadAllText(Path.Combine(ThemeDir, name));
+                var window = Resolve(BrushColor(theme, WindowBrushKey));
+                Assert.IsNotNull(window, $"{name}: the window surface is not declared");
+                foreach (var (_, key) in lines)
+                {
+                    var ink = Resolve(BrushColor(theme, key));
+                    if (ink == null)
+                    {
+                        failures.Add($"{name}: {key} is not a declared colour");
+                        continue;
+                    }
+                    if (!ThemeContrast.TryContrast(ink, window, out var ratio)
+                        || ratio < ThemeContrast.MinControlContrast)
+                    {
+                        failures.Add($"{name}: {key} {ink} on window {window} is "
+                            + $"{ratio:0.00}:1 (< {ThemeContrast.MinControlContrast:0.0})");
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, failures.Count,
+                "dialog status text must stay readable in both skins:\n"
+                + string.Join("\n", failures));
         }
     }
 }

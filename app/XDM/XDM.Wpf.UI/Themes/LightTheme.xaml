@@ -74,6 +74,10 @@
 
     <SolidColorBrush x:Key="NewDownloadTextBoxBackground" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="HyperlinkForecolor" Color="#1E90FF"/>
+    <!-- Dialog status ink: success/failure text on the window surface (Page4).
+         Both clear 4.5:1 on the light window (#F3F3F3), WpfThemeContrastTests. -->
+    <SolidColorBrush x:Key="SuccessForecolor" Color="#0B6B33"/>
+    <SolidColorBrush x:Key="FailureForecolor" Color="#B42318"/>
 
     <SolidColorBrush x:Key="ScrollBarThumbColorNormal" Color="#ECECEC"/>
     <SolidColorBrush x:Key="ScrollBarThumbColorHot" Color="#E2E2E2"/>

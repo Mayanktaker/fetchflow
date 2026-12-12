@@ -19,7 +19,8 @@
 //   CategoryMouseOverBackground <- HoverBackgroundHex (category rail hover)
 // Existing accent/selection-driven theme keys overridden from scheme tokens so legacy
 // StaticResource/DynamicResource consumers follow the active scheme:
-//   CategoryHighlight, ListViewSelectedBackcolor, SystemColors.HighlightBrushKey  <- ActiveBackgroundHex
+//   ListViewSelectedBackcolor / CategoryHighlight / SystemColors.HighlightBrushKey  <- ActiveBackgroundHex
+//   ListViewSelectedForecolor <- readable ink for ActiveBackgroundHex (ThemeContrast.InkFor)
 //   ListViewMouseOverBackcolor                                                    <- HoverBackgroundHex
 //   TabSelectionColor, ProgressBarForecolor, TextFocusedBorder, TextMouseOverBorder,
 //   ButtonFocusedBorder, HyperlinkForecolor                                       <- AccentHex
@@ -322,6 +323,11 @@ namespace XDM.Wpf.UI.Utils
             targets["CardBorderBrush"] = IsDarkActive ? Color.FromArgb(20, 255, 255, 255) : Color.FromArgb(255, 226, 232, 240);
             targets["CategoryHighlight"] = targets["RowActiveBrush"];
             targets["ListViewSelectedBackcolor"] = targets["RowActiveBrush"];
+            // The selected row is an ActiveBackgroundHex tint, not the accent fill, so its
+            // ink is derived from that tint: reusing AccentForegroundBrush measured 1.40:1
+            // on the dark tints once the accent ink moved to near-black
+            targets["ListViewSelectedForecolor"] = SchemeBrushMapper.ParseColor(
+                ThemeContrast.InkFor(scheme.ActiveBackgroundHex));
             targets[SystemColors.HighlightBrushKey] = targets["RowActiveBrush"];
             targets["ListViewMouseOverBackcolor"] = targets["RowHoverBrush"];
             targets["TabSelectionColor"] = accent;

@@ -274,6 +274,11 @@ only build gate, so treat WPF changes as CI-verified, not locally verified.
 floor below. The light `dim text` was `#6b6b6b`, which only reached 3.88:1 on the
 finished-list surface.
 
+The two `view` rows are the no-scheme GTK 4 fallback tokens (`gtk4-*.css`); a
+color scheme replaces them at load time. With the default schemes the Active /
+Complete views are `#212121` / `#1d1d1d` in dark and `#f4f6f9` / `#fcfcfc` in
+light, which is what the screenshots show.
+
 ## Color Schemes & Palettes
 
 FetchFlow provides 7 curated color schemes for Dark mode and 7 curated color schemes for Light mode, selectable from Settings -> General -> Color Scheme.
@@ -426,9 +431,9 @@ Scheme hex tokens are single-sourced in `app/XDM/XDM.Core/UI/ColorSchemeTable.cs
 | `AccentHex` | accent CSS variables | `AccentBrush`, `TabSelectionColor`, `ProgressBarForecolor`, `TextFocusedBorder`, `TextMouseOverBorder`, `ButtonFocusedBorder`, `HyperlinkForecolor` |
 | accent luminance | — | `AccentForegroundBrush` (white / `#1A1A1A`, Rec.601 threshold 0.55) |
 | `HoverBackgroundHex` | row hover | `RowHoverBrush`, `ListViewMouseOverBackcolor`, `CategoryMouseOverBackground` |
-| `ActiveBackgroundHex` | row selected | `RowActiveBrush`, `ListViewSelectedBackcolor`, `CategoryHighlight`, `SystemColors.HighlightBrushKey` |
+| `ActiveBackgroundHex` | row selected | `RowActiveBrush`, `ListViewSelectedBackcolor`, `ListViewSelectedForecolor` (ink derived for the tint), `CategoryHighlight`, `SystemColors.HighlightBrushKey` |
 | `AlternateBackgroundHex` | alternating rows | `RowAlternateBrush` |
-| `CardBackgroundHex` | card / rail surfaces | `CardBackgroundBrush` |
+| `CardBackgroundHex` | card surfaces / odd rows | `CardBackgroundBrush` |
 | `SidebarHex` | GTK 3 sidebar surface (generated CSS) | `CategoryListBackground` |
 
 WPF base neutral skins live in `Themes/DarkTheme.xaml` + `Themes/LightTheme.xaml` (full brush-key parity); control chrome in `Resources/*Styles.xaml` references brushes via `DynamicResource` only, so scheme swaps recolor open windows without restart. The category rail takes `SidebarHex`/`HoverBackgroundHex` from the scheme layer as well, so the light skin's rail is light like the GTK 3 sidebar and its muted normal ink and dark selected ink clear 4.5:1 on every scheme tone (`WpfThemeContrastTests`).
@@ -464,8 +469,10 @@ Native GTK 4 stylesheets live in `app/XDM/XDM.Gtk4.UI/theme/` (`gtk4-dark.css` a
   11px `@meta_text`). Size is a 12px `@meta_text` column and progress bars are a 4px
   accent-filled track, so the eye lands on the name first and rows stay compact. A
   `.status-pill` between the text column and Size names the live state — Downloading
-  (accent), Paused (amber), Queued (neutral), Failed (red) — and hides itself once the
-  row is complete, where the check plus finish date already say it. Hovering a row reveals
+  (a static opaque blue tint), Paused (amber), Queued (neutral), Failed (red) — and
+  hides itself once the row is complete, where the check plus finish date already
+  say it. Pill fills and inks are opaque per-tone tokens, not scheme accents, so a
+  card, hover or selected tint cannot bleed through. Hovering a row reveals
   one accent-tinted shortcut at its end: pause, resume (paused rows) or open (finished
   rows). Finished rows show a second shortcut that opens the destination folder and a
   third, red shortcut that removes the download through the same confirm dialog as the
