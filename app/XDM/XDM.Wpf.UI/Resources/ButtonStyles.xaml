@@ -21,8 +21,8 @@
         <Setter Property="SnapsToDevicePixels" Value="true"/>
         <Setter Property="OverridesDefaultStyle" Value="true"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}"/>
-        <Setter Property="MinHeight" Value="23"/>
-        <Setter Property="MinWidth" Value="5"/>
+        <Setter Property="MinHeight" Value="24"/>
+        <Setter Property="MinWidth" Value="24"/>
         <Setter Property="Background" Value="{DynamicResource ButtonBackcolor}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}"/>
         <Setter Property="Padding" Value="10,3"/>

@@ -414,12 +414,13 @@ namespace XDM.Gtk4UI.Downloads
             progressHost.Append(inProgressBox);
             rowBox.Append(progressHost);
 
-            // Hover action: one row-local shortcut (open / pause / resume)
+            // Row-local shortcut (open / pause / resume); focusable so the native
+            // focus ring marks it when the keyboard reaches the row
             var quick = Button.New();
             quick.AddCssClass("flat");
             quick.AddCssClass("row-action");
             quick.Valign = Align.Center;
-            quick.Focusable = false;
+            quick.Focusable = true;
             quick.Visible = false;
             quick.SetChild(Gtk4IconHelper.CreateTintedIcon("pause-line", 53, 132, 228, 16));
             rowBox.Append(quick);
@@ -429,7 +430,7 @@ namespace XDM.Gtk4UI.Downloads
             quickFolder.AddCssClass("flat");
             quickFolder.AddCssClass("row-action");
             quickFolder.Valign = Align.Center;
-            quickFolder.Focusable = false;
+            quickFolder.Focusable = true;
             quickFolder.Visible = false;
             quickFolder.TooltipText = TextResource.GetText("CTX_OPEN_FOLDER") ?? "Open folder";
             quickFolder.SetChild(Gtk4IconHelper.CreateTintedIcon("folder-shared-line", 53, 132, 228, 16));
@@ -441,28 +442,37 @@ namespace XDM.Gtk4UI.Downloads
             quickDelete.AddCssClass("flat");
             quickDelete.AddCssClass("row-action");
             quickDelete.Valign = Align.Center;
-            quickDelete.Focusable = false;
+            quickDelete.Focusable = true;
             quickDelete.Visible = false;
             quickDelete.TooltipText = TextResource.GetText("MENU_DELETE_DWN") ?? "Remove from List";
             quickDelete.SetChild(Gtk4IconHelper.CreateTintedIcon("delete-bin-7-line", 220, 38, 38, 16));
             quickDelete.OnClicked += (_, _) => RunRowAction(item, delete: true);
             rowBox.Append(quickDelete);
 
-            // Reveal on pointer entry so the row stays calm at rest
+            // Actions stay hidden at rest and appear while the row is hovered or
+            // holds keyboard focus, so Tab can reach them without a pointer
+            var hovered = false;
+            var focused = false;
+            void RevealRowActions()
+            {
+                var show = hovered || focused;
+                var id = IdOf(item);
+                var isFinished = show && !string.IsNullOrEmpty(id) && store.Lookup(id)?.IsComplete == true;
+                quick.Visible = show;
+                quickFolder.Visible = isFinished;
+                quickDelete.Visible = isFinished;
+            }
+
             var motion = EventControllerMotion.New();
             motion.OnEnter += (_, _) =>
             {
-                var hoverId = IdOf(item);
-                var isFinished = !string.IsNullOrEmpty(hoverId) && store.Lookup(hoverId)?.IsComplete == true;
-                quick.Visible = true;
-                quickFolder.Visible = isFinished;
-                quickDelete.Visible = isFinished;
+                hovered = true;
+                RevealRowActions();
             };
             motion.OnLeave += (_, _) =>
             {
-                quick.Visible = false;
-                quickFolder.Visible = false;
-                quickDelete.Visible = false;
+                hovered = false;
+                RevealRowActions();
             };
             rowBox.AddController(motion);
 
@@ -471,6 +481,24 @@ namespace XDM.Gtk4UI.Downloads
 
             item.SetChild(rowBox);
             AttachContextMenu(item, rowBox);
+
+            // Widget focus sits on the list row wrapper, so listen there for the
+            // keyboard entering and leaving this row's actions
+            if (rowBox.GetParent() is Widget row)
+            {
+                var focus = EventControllerFocus.New();
+                focus.OnEnter += (_, _) =>
+                {
+                    focused = true;
+                    RevealRowActions();
+                };
+                focus.OnLeave += (_, _) =>
+                {
+                    focused = false;
+                    RevealRowActions();
+                };
+                row.AddController(focus);
+            }
         }
 
         // Fills a row's widgets from the store and registers them for in-place updates
@@ -700,7 +728,8 @@ namespace XDM.Gtk4UI.Downloads
             (row.Status ?? "").Contains("Paus", StringComparison.OrdinalIgnoreCase);
 
         // Re-tints the hover shortcut for the row's current state (pause flips to
-        // resume and back). Visibility stays hover-driven and is never forced here.
+        // resume and back). Visibility stays hover/focus-driven and is never forced
+        // here.
         private static void RefreshQuickAction(RowCells cells, DownloadItem row)
         {
             if (cells.Quick == null)

@@ -269,11 +269,11 @@ list.navigation-sidebar > row:selected:hover,
   color: @meta_text;
 }
 
-/* The summary doubles as the progress-window shortcut */
+/* The summary doubles as the progress-window shortcut; 24px target floor */
 .activity-button {
   padding: 2px 6px;
   border-radius: 8px;
-  min-height: 0;
+  min-height: 24px;
 }
 
 .row-action {
@@ -291,9 +291,10 @@ list.navigation-sidebar > row:selected:hover,
   font-size: 11px;
 }
 
+/* 24px target floor for every footer button */
 .bottom-bar button {
   padding: 2px 10px;
-  min-height: 0;
+  min-height: 24px;
 }
 
 /* Footer bar: identical padding in both themes so the bar height never differs */
