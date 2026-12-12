@@ -257,6 +257,13 @@ list.navigation-sidebar > row:selected:hover,
   animation: fetchflow-pulse 1.8s ease-in-out infinite;
 }
 
+/* Respect the desktop reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .title-pulse {
+    animation: none;
+  }
+}
+
 /* Footer activity summary and the row hover shortcut */
 .activity-label {
   color: @meta_text;
