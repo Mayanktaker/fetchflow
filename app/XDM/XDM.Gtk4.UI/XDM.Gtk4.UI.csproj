@@ -23,6 +23,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Keeps the managed heap from holding a large share of RAM on a desktop app:
+         freed segments are returned under memory pressure instead of staying
+         reserved at the LOH high-water mark (the GTK 4 binary idles near 150 MB
+         of anonymous memory without this) -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- GTK 4 .NET binding (GtkSharp targets GTK 3.22 only) -->
     <PackageReference Include="GirCore.Gtk-4.0" Version="0.8.1" />
     <!-- GNOME-native shell widgets (AdwApplicationWindow/HeaderBar/ToolbarView/StyleManager) -->

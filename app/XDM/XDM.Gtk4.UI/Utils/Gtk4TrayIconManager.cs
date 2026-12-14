@@ -30,6 +30,13 @@ namespace XDM.Gtk4UI.Utils
         private uint sniRetryTimerId;
         private int sniRetryCount;
         private const int MaxSniRetries = 24;
+        // The tray status row is refreshed from the progress repaint, which runs at
+        // several Hz per transfer; one update per second is all a reader can follow
+        private const int StatusMinIntervalMs = 1000;
+        private string? requestedStatus;
+        private string? sentStatus;
+        private DateTime lastStatusSentAt;
+        private uint statusFlushTimerId;
 
         // True when the tray registration succeeded and is active
         public bool IsTrayActive { get; private set; }
@@ -67,9 +74,10 @@ namespace XDM.Gtk4UI.Utils
         // Asynchronously connects to D-Bus and registers the SNI item
         private async Task<bool> TryInitSniAsync(string appName, Action onActivate, Action onQuit)
         {
+            Connection? conn = null;
             try
             {
-                var conn = new Connection(Address.Session);
+                conn = new Connection(Address.Session);
                 await conn.ConnectAsync().ConfigureAwait(false);
 
                 if (!await conn.IsServiceActiveAsync(WatcherService).ConfigureAwait(false))
@@ -109,6 +117,8 @@ namespace XDM.Gtk4UI.Utils
                 await watcher.RegisterStatusNotifierItemAsync(WellKnownName).ConfigureAwait(false);
 
                 connection = conn;
+                // Ownership moved to the field; the catch must not dispose it anymore
+                conn = null;
                 IsTrayActive = true;
                 Log.Debug("Tray: registered GTK 4 StatusNotifierItem (com.mayanktaker.fetchflow.Tray).");
                 return true;
@@ -116,6 +126,11 @@ namespace XDM.Gtk4UI.Utils
             catch (Exception ex)
             {
                 Log.Debug(ex, "TryInitSniAsync error: " + ex.Message);
+                // A failed attempt used to abandon its session-bus socket and the
+                // half-registered objects, leaking one connection per retry
+                try { conn?.Dispose(); } catch { }
+                sniItem = null;
+                dbusMenuServer = null;
                 return false;
             }
         }
@@ -217,7 +232,9 @@ namespace XDM.Gtk4UI.Utils
             {
                 try
                 {
-                    var pb = Pixbuf.NewFromFileAtSize(svgPath, sz, sz);
+                    // The pixbuf is a native buffer; it is converted to ARGB32 and must
+                    // be released instead of waiting for a finalizer
+                    using var pb = Pixbuf.NewFromFileAtSize(svgPath, sz, sz);
                     if (pb != null)
                     {
                         list.Add(PixbufToSniArgb32(pb));
@@ -258,9 +275,47 @@ namespace XDM.Gtk4UI.Utils
             return (w, h, argb);
         }
 
-        // Forwards the live transfer summary to the tray menu's status row
+        // Forwards the live transfer summary to the tray menu's status row. Progress
+        // repaints arrive several times a second, so the text is coalesced to one
+        // update per second and the last request is always flushed.
         public void UpdateSpeedStatus(string? status)
         {
+            if (status == requestedStatus)
+            {
+                return;
+            }
+            requestedStatus = status;
+
+            var elapsed = (DateTime.UtcNow - lastStatusSentAt).TotalMilliseconds;
+            if (elapsed >= StatusMinIntervalMs)
+            {
+                FlushSpeedStatus();
+                return;
+            }
+
+            if (statusFlushTimerId != 0)
+            {
+                return;
+            }
+            var wait = (uint)(StatusMinIntervalMs - elapsed);
+            statusFlushTimerId = GLib.Functions.TimeoutAdd(0, wait, () =>
+            {
+                statusFlushTimerId = 0;
+                FlushSpeedStatus();
+                return false;
+            });
+        }
+
+        // Writes the pending status to the tray menu, if it differs from the last one
+        private void FlushSpeedStatus()
+        {
+            var status = requestedStatus;
+            if (status == sentStatus)
+            {
+                return;
+            }
+            sentStatus = status;
+            lastStatusSentAt = DateTime.UtcNow;
             try { dbusMenuServer?.UpdateSpeedStatus(status); } catch { }
         }
 
@@ -271,6 +326,14 @@ namespace XDM.Gtk4UI.Utils
             {
                 try { GLib.Functions.SourceRemove(sniRetryTimerId); } catch { }
                 sniRetryTimerId = 0;
+            }
+
+            if (statusFlushTimerId != 0)
+            {
+                try { GLib.Functions.SourceRemove(statusFlushTimerId); } catch { }
+                statusFlushTimerId = 0;
+                // Do not lose the last second's status just because we are shutting down
+                FlushSpeedStatus();
             }
 
             if (connection != null)

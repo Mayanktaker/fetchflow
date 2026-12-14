@@ -1,3 +1,4 @@
+// © Mayanktaker Computers & Web Development | https://mayanktaker.com
 // © 2026 Mayanktaker | Based on XDM by subhra74 (https://github.com/subhra74/xdm)
 // Minimal RFC 6455 WebSocket implementation for the XDM IPC loopback server.
 // Handles: handshake (SHA-1 accept-key), masked/unmasked text frames, ping/pong,
@@ -15,6 +16,8 @@ namespace XDM.Core.HttpServer
     public class WebSocketSession : IDisposable
     {
         private const string WsGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+        // A frame larger than this is not an IPC message; read it as a broken peer
+        private const int MaxFrameBytes = 16 * 1024 * 1024;
         private readonly TcpClient tcp;
         private readonly NetworkStream stream;
         private bool disposed;
@@ -141,6 +144,11 @@ namespace XDM.Core.HttpServer
             {
                 maskKey = new byte[4];
                 ReadExact(stream, maskKey, 4);
+            }
+
+            if (payloadLen < 0 || payloadLen > MaxFrameBytes)
+            {
+                throw new IOException($"WebSocket frame too large: {payloadLen}");
             }
 
             var payload = new byte[payloadLen];

@@ -13,6 +13,8 @@ namespace XDM.Core.HttpServer
         private readonly TcpListener listener;
         private const int AcceptPollDelayMs = 200;
         private const int AcceptRetryDelayMs = 1000;
+        // An idle or half-open HTTP connection is dropped after this long
+        private const int ClientIoTimeoutMs = 60_000;
         public event EventHandler<RequestContextEventArgs>? RequestReceived;
         // Phase6: fired when a client requests a WebSocket upgrade (path, headers, session)
         public event Action<string, Dictionary<string, List<string>>, WebSocketSession>? WebSocketAccepted;
@@ -100,6 +102,15 @@ namespace XDM.Core.HttpServer
 
         private void ProcessRequest(TcpClient tcp)
         {
+            // A client that opens a connection and never sends must not own a thread
+            // forever; the WebSocket handshake clears these again for long-lived sockets
+            try
+            {
+                tcp.ReceiveTimeout = ClientIoTimeoutMs;
+                tcp.SendTimeout = ClientIoTimeoutMs;
+            }
+            catch { }
+
             new Thread(() =>
             {
                 // Ownership transfer flag: once a WebSocket upgrade succeeds, the
@@ -117,6 +128,14 @@ namespace XDM.Core.HttpServer
                         // handshake and fire WebSocketAccepted instead of the normal HTTP path.
                         if (IsWebSocketUpgrade(ctx.RequestHeaders))
                         {
+                            // Lifetime of the socket is handed to the session, which may
+                            // legitimately stay idle between pushes for minutes
+                            try
+                            {
+                                tcp.ReceiveTimeout = 0;
+                                tcp.SendTimeout = 0;
+                            }
+                            catch { }
                             var session = WebSocketSession.Accept(tcp, ctx.RequestHeaders);
                             if (session != null)
                             {
@@ -152,7 +171,11 @@ namespace XDM.Core.HttpServer
                         try { tcp.Close(); } catch { }
                     }
                 }
-            }).Start();
+            })
+            {
+                // One thread per accepted connection must never keep the process alive
+                IsBackground = true
+            }.Start();
         }
 
         private static int parseNoiseCount;

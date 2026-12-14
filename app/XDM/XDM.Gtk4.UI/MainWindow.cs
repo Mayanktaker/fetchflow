@@ -69,6 +69,8 @@ namespace XDM.Gtk4UI
         private readonly Dictionary<string, Category> categories = new();
         // Last repaint time per transfer, used to throttle progress refreshes
         private readonly Dictionary<string, long> lastRepaintTicks = new(StringComparer.Ordinal);
+        // True while a row-action refresh is already queued on the GTK idle loop
+        private bool rowActionsUpdateQueued;
         // GTK application host and system tray manager
         private readonly GtkApplication app;
         private readonly Gtk4TrayIconManager trayManager;
@@ -260,13 +262,19 @@ namespace XDM.Gtk4UI
             {
                 var selCount = downloadList.GetSelectedItems().Count;
                 // Core enables/disables the row actions after this handler, so the
-                // group is reconciled once its state has settled
+                // group is reconciled once its state has settled. One queued idle is
+                // enough: a burst of selection events must not queue a closure each.
                 DeleteButton.Visible = true;
-                GLib.Functions.IdleAdd(0, () =>
+                if (!rowActionsUpdateQueued)
                 {
-                    UpdateRowActionsVisibility(selCount);
-                    return false;
-                });
+                    rowActionsUpdateQueued = true;
+                    GLib.Functions.IdleAdd(0, () =>
+                    {
+                        rowActionsUpdateQueued = false;
+                        UpdateRowActionsVisibility(downloadList.GetSelectedItems().Count);
+                        return false;
+                    });
+                }
                 UpdateViewHeading();
                 btnSelectAll.TooltipText = selCount == downloadList.Count && selCount > 0
                     ? "Deselect All (Ctrl+A)"
@@ -325,31 +333,6 @@ namespace XDM.Gtk4UI
             allRows = rows.ToList();
             currentView = view;
             ApplyView(view);
-        }
-
-        // Adds or replaces one in-progress core row
-        public void AddInProgress(InProgressDownloadItem entry)
-        {
-            allRows.RemoveAll(row => row.ProgressRow?.DownloadEntry.Id == entry.Id || row.FinishedRow?.DownloadEntry.Id == entry.Id);
-            allRows.Insert(0, ToItem(new Gtk4InProgressRow(entry)));
-            ApplyView(currentView);
-        }
-
-        // Adds or replaces one finished core row
-        public void AddFinished(FinishedDownloadItem entry)
-        {
-            allRows.RemoveAll(row => row.ProgressRow?.DownloadEntry.Id == entry.Id || row.FinishedRow?.DownloadEntry.Id == entry.Id);
-            allRows.Insert(0, ToItem(new Gtk4FinishedRow(entry)));
-            ApplyView(currentView);
-        }
-
-        // Removes the row with the specified transfer id
-        public void Remove(string id)
-        {
-            allRows.RemoveAll(row => row.ProgressRow?.DownloadEntry.Id == id || row.FinishedRow?.DownloadEntry.Id == id);
-            lastRepaintTicks.Remove(id);
-            ApplyView(currentView);
-            UpdateActivitySummary();
         }
 
         // Re-syncs one row after a core state change (pause/resume/fail), which
@@ -427,9 +410,44 @@ namespace XDM.Gtk4UI
             };
             downloadList.SetViewKind(key == FinishedKey);
             downloadList.Reload(rows);
+            PruneRepaintTicks();
             UpdateSidebarCounts();
             UpdateViewHeading();
             UpdateActivitySummary();
+        }
+
+        // Drops progress-throttle state for transfers no longer in the model. The map
+        // kept one entry per transfer id for the life of the process.
+        private void PruneRepaintTicks()
+        {
+            if (lastRepaintTicks.Count == 0)
+            {
+                return;
+            }
+
+            var live = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var row in allRows)
+            {
+                live.Add(row.Id);
+            }
+
+            List<string>? stale = null;
+            foreach (var id in lastRepaintTicks.Keys)
+            {
+                if (!live.Contains(id))
+                {
+                    (stale ??= new List<string>()).Add(id);
+                }
+            }
+
+            if (stale == null)
+            {
+                return;
+            }
+            foreach (var id in stale)
+            {
+                lastRepaintTicks.Remove(id);
+            }
         }
 
         // Filters category rows using the same predicate as the GTK 3 UI

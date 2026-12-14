@@ -8,6 +8,11 @@ namespace XDM.Core.BrowserMonitoring
 {
     public static class NetworkHelper
     {
+        // Referer suppression is a short-lived capture heuristic: entries older than
+        // this no longer describe what the tab is doing, so they are evicted
+        private const int RefererRetentionMinutes = 15;
+        private const int MaxSkippedReferers = 4096;
+
         private static Dictionary<string, DateTime> referersToSkip = new();
 
         // Junk-URL noise (autocomplete, telemetry, SW, sticker CDNs); mirrors extension lists.
@@ -54,9 +59,40 @@ namespace XDM.Core.BrowserMonitoring
         public static void AddToSkippedRefererList(string? referer)
         {
             if (string.IsNullOrEmpty(referer)) return;
+            var key = ComputeHash(referer!);
+            var now = DateTime.Now;
             lock (referersToSkip)
             {
-                referersToSkip[ComputeHash(referer!)] = DateTime.Now;
+                // The dictionary filled up with every referer ever captured; sweep the
+                // expired ones so a long session keeps only what is still relevant
+                EvictExpiredReferers(now);
+                if (referersToSkip.Count >= MaxSkippedReferers)
+                {
+                    referersToSkip.Clear();
+                }
+                referersToSkip[key] = now;
+            }
+        }
+
+        // Removes entries older than the retention window; caller holds the lock
+        private static void EvictExpiredReferers(DateTime now)
+        {
+            var cutoff = now.AddMinutes(-RefererRetentionMinutes);
+            List<string>? expired = null;
+            foreach (var entry in referersToSkip)
+            {
+                if (entry.Value < cutoff)
+                {
+                    (expired ??= new List<string>()).Add(entry.Key);
+                }
+            }
+            if (expired == null)
+            {
+                return;
+            }
+            foreach (var key in expired)
+            {
+                referersToSkip.Remove(key);
             }
         }
 
@@ -113,10 +149,14 @@ namespace XDM.Core.BrowserMonitoring
             var sha1 = ComputeHash(referer!);
             lock (referersToSkip)
             {
-                if (referersToSkip.ContainsKey(sha1))
+                if (referersToSkip.TryGetValue(sha1, out var seen))
                 {
-                    referersToSkip[sha1] = DateTime.Now;
-                    return true;
+                    if ((DateTime.Now - seen).TotalMinutes < RefererRetentionMinutes)
+                    {
+                        referersToSkip[sha1] = DateTime.Now;
+                        return true;
+                    }
+                    referersToSkip.Remove(sha1);
                 }
             }
             return false;

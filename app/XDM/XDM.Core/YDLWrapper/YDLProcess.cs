@@ -1,4 +1,5 @@
-﻿using System;
+﻿// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -10,14 +11,45 @@ namespace YDLWrapper
 {
     public class YDLProcess
     {
+        // A lookup that hangs (dead network, stuck site) must not own a thread forever
+        private const int DefaultTimeoutMs = 120_000;
+
         public Uri? Uri { get; set; }
         public string? UserName { get; set; }
         public string? Password { get; set; }
         public string? JsonOutputFile { get; set; }
         public string? BrowserName { get; set; } //Fetch cookies from browser
 
+        // Wall-clock ceiling for one yt-dlp run
+        public int TimeoutMs { get; set; } = DefaultTimeoutMs;
+
         private Process? ydlProc;
 
+        // Deletes the temp JSON the lookup wrote. The file lives in the system temp
+        // directory (tmpfs on many Linux distributions), so a leftover is RAM that
+        // stays allocated until the next reboot.
+        public void DeleteOutputFile()
+        {
+            var path = JsonOutputFile;
+            JsonOutputFile = null;
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "Failed to delete yt-dlp json output");
+            }
+        }
+
+        // Kills a running lookup, called when the user leaves the page
         public void Cancel()
         {
             if (ydlProc != null)
@@ -29,6 +61,24 @@ namespace YDLWrapper
                 catch
                 {
                 }
+            }
+        }
+
+        // Kills the whole process tree where the runtime supports it. This file is
+        // also compiled into the .NET Framework 4.7.2 Windows build, which only has
+        // the single-process Kill().
+        private static void KillTree(Process process)
+        {
+            try
+            {
+#if NET5_0_OR_GREATER
+                process.Kill(true);
+#else
+                process.Kill();
+#endif
+            }
+            catch
+            {
             }
         }
 
@@ -76,19 +126,38 @@ namespace YDLWrapper
             pb.StandardOutputEncoding = Encoding.UTF8;
             JsonOutputFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
             Log.Debug("Opening youtube-dl json file: " + JsonOutputFile);
-            using var fs = new FileStream(JsonOutputFile,
-                FileMode.Create, FileAccess.ReadWrite);
 
+            var succeeded = false;
             try
             {
+                // Declared inside the try so the stream is closed before the finally
+                // block, which may delete the file (Windows refuses to delete an open one)
+                using var fs = new FileStream(JsonOutputFile!,
+                    FileMode.Create, FileAccess.ReadWrite);
+
                 ydlProc = Process.Start(pb);
+                if (ydlProc == null)
+                {
+                    throw new InvalidOperationException("yt-dlp process could not be started");
+                }
                 ydlProc.OutputDataReceived += (a, b) =>
                 {
-                    if (b.Data != null)
+                    if (b.Data == null)
+                    {
+                        return;
+                    }
+                    try
                     {
                         var bytes = Encoding.UTF8.GetBytes(b.Data);
-                        //Console.WriteLine(b.Data);
                         fs.Write(bytes, 0, bytes.Length);
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // A callback that lands after the kill/close is not an error
+                    }
+                    catch (IOException)
+                    {
+                        // Same for a stream torn down underneath a late line
                     }
                 };
                 ydlProc.ErrorDataReceived += (a, b) =>
@@ -100,22 +169,42 @@ namespace YDLWrapper
                 };
 
                 ydlProc.BeginOutputReadLine();
+                // stderr must be drained too: with a redirected stream that nobody
+                // reads, enough stderr output fills the pipe buffer and the child
+                // blocks forever inside WaitForExit
+                ydlProc.BeginErrorReadLine();
 
+                if (!ydlProc.WaitForExit(TimeoutMs))
+                {
+                    KillTree(ydlProc);
+                    throw new TimeoutException(
+                        "yt-dlp did not finish within " + (TimeoutMs / 1000) + "s");
+                }
+                // Second, unbounded wait so the async output handlers finish writing
                 ydlProc.WaitForExit();
-                fs.Close();
+                fs.Flush();
 
                 var exitCode = ydlProc.ExitCode;
 
-                if (ydlProc.ExitCode != 0)
+                if (exitCode != 0)
                 {
-                    Log.Debug("Non-zero error code from youtube-dl: " + ydlProc.ExitCode);
-                    throw new Exception("Non-zero error code from youtube-dl: " + ydlProc.ExitCode);
+                    Log.Debug("Non-zero error code from youtube-dl: " + exitCode);
+                    throw new Exception("Non-zero error code from youtube-dl: " + exitCode);
                 }
+                succeeded = true;
             }
             finally
             {
+                // Stop late output callbacks before the stream and handle go away
+                try { ydlProc?.CancelOutputRead(); } catch { }
+                try { ydlProc?.CancelErrorRead(); } catch { }
                 ydlProc?.Dispose();
                 ydlProc = null;
+                if (!succeeded)
+                {
+                    // A failed lookup leaves no caller to parse the output, so drop it now
+                    DeleteOutputFile();
+                }
             }
         }
 

@@ -1,3 +1,4 @@
+// © Mayanktaker Computers & Web Development | https://mayanktaker.com
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using System;
@@ -91,9 +92,12 @@ namespace XDM.Core.Util
         {
 #if NET35
             GC.Collect();
-#elif NET5_0 || NET472
+#elif NET5_0_OR_GREATER || NET472
+            // NET5_0 is not defined on net8.0 — this branch used to compile to an empty
+            // method, so the large object heap was never compacted after a download.
+            // Latency mode is left alone on purpose: Batch disables background GC, and
+            // this runs in a desktop UI where short pauses matter more than throughput.
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-            GCSettings.LatencyMode = GCLatencyMode.Batch;
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
 #elif NET45
             GCSettings.LatencyMode = GCLatencyMode.Batch;

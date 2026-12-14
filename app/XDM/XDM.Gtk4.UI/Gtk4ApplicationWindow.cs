@@ -3,6 +3,7 @@
 // Adapter from the GTK 4 widgets to the existing IApplicationWindow seam.
 // Full implementation of vertical slice actions: add, progress, complete, delete.
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -22,7 +23,6 @@ namespace XDM.Gtk4UI
     internal sealed class Gtk4ApplicationWindow : IApplicationWindow
     {
         private readonly MainWindow window;
-        private readonly SynchronizationContext uiContext;
         private readonly int uiThreadId;
         private readonly Gtk4ButtonAdapter newButton;
         private readonly Gtk4ButtonAdapter deleteButton;
@@ -36,12 +36,20 @@ namespace XDM.Gtk4UI
         private readonly List<Gtk4InProgressRow> inProgress = new();
         private readonly List<Gtk4FinishedRow> finished = new();
         private bool inProgressView = true;
+        // UI work posted from worker threads, drained by a single idle source
+        private readonly ConcurrentQueue<Action> pendingUiActions = new();
+        private int uiDrainScheduled;
+        private bool drainingUiActions;
+        private const int MaxUiActionsPerPass = 512;
+        private const int MaxPendingUiActions = 4096;
 
         public Gtk4ApplicationWindow(MainWindow window)
         {
             this.window = window;
-            uiContext = SynchronizationContext.Current
-                ?? throw new InvalidOperationException("GTK 4 host must create the adapter inside the GTK synchronization context.");
+            if (SynchronizationContext.Current == null)
+            {
+                throw new InvalidOperationException("GTK 4 host must create the adapter inside the GTK synchronization context.");
+            }
             uiThreadId = Environment.CurrentManagedThreadId;
             newButton = new Gtk4ButtonAdapter(window.NewButton);
             deleteButton = new Gtk4ButtonAdapter(window.DeleteButton);
@@ -297,21 +305,76 @@ namespace XDM.Gtk4UI
             RenderRows();
         }
 
-        // Runs immediately on the GTK thread, otherwise posts to GLib's main context
+        // Runs immediately on the GTK thread, otherwise queues for the next idle pass.
+        // One idle source at a time drains the queue, so a flood of progress ticks
+        // cannot allocate one closure and one GLib source each.
         private void Post(Action action)
         {
+            if (action == null)
+            {
+                return;
+            }
+
+            // Newest state wins: overflow drops the oldest pending actions instead of
+            // letting a tick flood grow the queue without limit
+            while (pendingUiActions.Count > MaxPendingUiActions && pendingUiActions.TryDequeue(out _))
+            {
+            }
+
+            pendingUiActions.Enqueue(action);
             if (Environment.CurrentManagedThreadId == uiThreadId)
             {
-                try { action(); }
-                catch (Exception ex) { TraceLog.Log.Debug(ex, "RunOnUIThread error: " + ex.Message); }
+                // Drain here so a UI-thread post never jumps ahead of queued worker actions
+                DrainUiActions();
+                return;
+            }
+            ScheduleUiDrain();
+        }
+
+        // Queues a single idle callback when none is pending
+        private void ScheduleUiDrain()
+        {
+            if (Interlocked.Exchange(ref uiDrainScheduled, 1) == 1)
+            {
                 return;
             }
             GLib.Functions.IdleAdd(0, () =>
             {
-                try { action(); }
-                catch (Exception ex) { TraceLog.Log.Debug(ex, "RunOnUIThread error: " + ex.Message); }
+                Interlocked.Exchange(ref uiDrainScheduled, 0);
+                DrainUiActions();
                 return false;
             });
+        }
+
+        // Runs queued actions with a per-pass budget so a continuous tick stream
+        // cannot starve the rest of the main loop
+        private void DrainUiActions()
+        {
+            if (drainingUiActions)
+            {
+                // A nested post is picked up by the running loop, keeping FIFO order
+                return;
+            }
+
+            drainingUiActions = true;
+            try
+            {
+                var budget = MaxUiActionsPerPass;
+                while (budget-- > 0 && pendingUiActions.TryDequeue(out var action))
+                {
+                    try { action(); }
+                    catch (Exception ex) { TraceLog.Log.Debug(ex, "RunOnUIThread error: " + ex.Message); }
+                }
+            }
+            finally
+            {
+                drainingUiActions = false;
+            }
+
+            if (!pendingUiActions.IsEmpty)
+            {
+                ScheduleUiDrain();
+            }
         }
     }
 

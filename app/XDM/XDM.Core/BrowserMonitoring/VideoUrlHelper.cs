@@ -1,3 +1,4 @@
+// © Mayanktaker Computers & Web Development | https://mayanktaker.com
 // © 2026 Mayanktaker | Based on XDM by subhra74 (https://github.com/subhra74/xdm)
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,12 @@ namespace XDM.Core.BrowserMonitoring
         private static Dictionary<string, DateTime> m3u8MpdTabs = new(); // Time-expiring tab tracker for manifest suppression
         private static Dictionary<string, (DateTime Timestamp, List<YDLVideoEntry> Result)> ydlCache = new();
         private static System.Timers.Timer ydlCacheEvictionTimer;
+        // Bounds: a long browsing session must not grow these without limit
+        private const int MaxYdlCacheEntries = 32;
+        private const int MaxSuspectedMp4Fragments = 4096;
+        // At most two yt-dlp lookups run at once; the rest wait instead of each
+        // holding a thread and a child process while the first ones time out
+        private static readonly SemaphoreSlim ydlGate = new(2, 2);
 
         // Checks whether a tab is actively streaming an HLS/DASH manifest within the last 15 seconds
         private static bool IsTabLockedForManifest(string tabId)
@@ -93,6 +100,9 @@ namespace XDM.Core.BrowserMonitoring
             "reddit.com"
         };
         private static HashSet<string> suspectedMp4Fragments = new();
+        // Suspected-fragment lookups arrive on IPC connection threads, so the set needs
+        // its own gate (HashSet is not safe for concurrent Add/Contains/Clear)
+        private static readonly object suspectedFragmentsLock = new();
 
         static VideoUrlHelper()
         {
@@ -174,12 +184,24 @@ namespace XDM.Core.BrowserMonitoring
             }
             if (lowUrl.Contains("init.mp4"))
             {
-                suspectedMp4Fragments.Add(new Uri(new Uri(url), ".").AbsoluteUri);
+                var fragmentRoot = new Uri(new Uri(url), ".").AbsoluteUri;
+                lock (suspectedFragmentsLock)
+                {
+                    // Bounded so a long fMP4 stream cannot pin one entry per fragment forever
+                    if (suspectedMp4Fragments.Count >= MaxSuspectedMp4Fragments)
+                    {
+                        suspectedMp4Fragments.Clear();
+                    }
+                    suspectedMp4Fragments.Add(fragmentRoot);
+                }
                 return false;
             }
-            if (suspectedMp4Fragments.Contains(new Uri(new Uri(url), ".").AbsoluteUri))
+            lock (suspectedFragmentsLock)
             {
-                return false;
+                if (suspectedMp4Fragments.Contains(new Uri(new Uri(url), ".").AbsoluteUri))
+                {
+                    return false;
+                }
             }
             return (contentType != null && !(contentType.Contains("f4f") ||
                                 contentType.Contains("m4s") || url.Contains("abst") ||
@@ -202,7 +224,7 @@ namespace XDM.Core.BrowserMonitoring
 
             try
             {
-                var kv = YoutubeDataFormatParser.GetFormats(manifest);
+                var kv = YoutubeDataFormatParser.GetFormatsFromText(manifest);
                 var dualVideoItems = kv.Key;
                 var videoItems = kv.Value;
                 Log.Debug("DualVideoItems: " + dualVideoItems.Count + " VideoItems: " + videoItems.Count);
@@ -291,7 +313,7 @@ namespace XDM.Core.BrowserMonitoring
 
             var manifest = DownloadManifest(message);
             if (manifest == null) { return; }
-            var manifestText = File.ReadAllText(manifest);
+            var manifestText = manifest;
             Log.Debug("MPD playlist");
             var mediaEntries = MpdParser.Parse(manifestText.Split('\n'), message.Url);
             if (mediaEntries.Count < 1) return;
@@ -442,7 +464,7 @@ namespace XDM.Core.BrowserMonitoring
             var manifest = DownloadManifest(message);
             if (manifest != null)
             {
-                var manifestText = File.ReadAllText(manifest);
+                var manifestText = manifest;
                 if (manifestText.Contains(HlsParser.EXT_X_STREAM_INF))
                 {
                     Log.Debug("Master playlist: " + message.Url);
@@ -929,6 +951,10 @@ namespace XDM.Core.BrowserMonitoring
             }
         }
 
+        // Largest manifest body read into memory. Playlists are text; anything larger
+        // is not a manifest and is rejected rather than buffered.
+        private const int MaxManifestChars = 32 * 1024 * 1024;
+
         internal static string? DownloadManifest(Message message)
         {
             try
@@ -969,12 +995,25 @@ namespace XDM.Core.BrowserMonitoring
                 {
                     return null;
                 }
-                var path = Path.GetTempFileName();
 
-                using var fs = new FileStream(path, FileMode.Create);
-                response.GetResponseStream().CopyTo(fs);
-                Log.Debug("Downloaded manifest: " + message.Url + " -> " + path);
-                return path;
+                // Manifests are read straight into memory: the old temp-file path left a
+                // /tmp file behind on every DASH/HLS/Youtube capture and /tmp is tmpfs
+                // (RAM) on Fedora, so those leftovers were pinned memory.
+                using var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8);
+                var buffer = new char[8192];
+                var text = new StringBuilder();
+                int read;
+                while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    text.Append(buffer, 0, read);
+                    if (text.Length > MaxManifestChars)
+                    {
+                        Log.Debug("Manifest too large, ignoring: " + message.Url);
+                        return null;
+                    }
+                }
+                Log.Debug("Downloaded manifest: " + message.Url + " (" + text.Length + " chars)");
+                return text.ToString();
             }
             catch (Exception e) { Log.Debug(e, "Error"); }
 
@@ -1047,13 +1086,37 @@ namespace XDM.Core.BrowserMonitoring
                         {
                             Uri = new Uri(url),
                         };
-                        ydl.Start();
-                        items = YDLOutputParser.Parse(ydl.JsonOutputFile);
+                        // A lookup beyond the concurrency limit waits, but not forever:
+                        // a page surfed past should not leave a thread parked for minutes
+                        if (!ydlGate.Wait(TimeSpan.FromSeconds(30)))
+                        {
+                            Log.Debug("yt-dlp lookups saturated, skipping: " + url);
+                            ApplicationContext.VideoTracker.OnMediaFetchCompleted(url);
+                            return;
+                        }
+                        try
+                        {
+                            ydl.Start();
+                            items = YDLOutputParser.Parse(ydl.JsonOutputFile);
+                        }
+                        finally
+                        {
+                            // The JSON is only needed for the parse above; leaving it in
+                            // the temp directory leaks RAM on tmpfs-backed /tmp
+                            ydl.DeleteOutputFile();
+                            ydlGate.Release();
+                        }
 
                         if (items != null && items.Count > 0)
                         {
                             lock (ydlCache)
                             {
+                                if (ydlCache.Count >= MaxYdlCacheEntries)
+                                {
+                                    var oldest = ydlCache.OrderBy(kv => kv.Value.Timestamp)
+                                        .Select(kv => kv.Key).FirstOrDefault();
+                                    if (oldest != null) ydlCache.Remove(oldest);
+                                }
                                 ydlCache[key] = (DateTime.Now, items);
                             }
                         }
@@ -1159,7 +1222,11 @@ namespace XDM.Core.BrowserMonitoring
                     lastProcessedYtUrl = string.Empty;
                     ApplicationContext.VideoTracker.OnMediaFetchCompleted(url);
                 }
-            }).Start();
+            })
+            {
+                // A lookup must never keep the process alive on quit
+                IsBackground = true
+            }.Start();
         }
 
         // ComputeHash has been moved to NetworkHelper

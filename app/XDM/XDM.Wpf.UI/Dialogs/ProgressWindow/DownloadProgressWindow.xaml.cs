@@ -1,4 +1,5 @@
-﻿using System;
+﻿// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Input;
@@ -51,6 +52,12 @@ namespace XDM.Wpf.UI.Dialogs.ProgressWindow
         private void DownloadProgressWindow_Closed(object sender, EventArgs e)
         {
             ApplicationContext.ApplicationEvent -= ApplicationContext_ApplicationEvent;
+            // Tell the core the dialog is gone, or it keeps a closed window reference
+            // for every failed or cancelled transfer
+            if (!string.IsNullOrEmpty(downloadId))
+            {
+                try { ApplicationContext.CoreService?.HideProgressWindow(downloadId); } catch { }
+            }
         }
 
         private void ApplicationContext_ApplicationEvent(object sender, ApplicationEvent e)

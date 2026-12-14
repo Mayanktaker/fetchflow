@@ -1,4 +1,5 @@
-﻿using System;
+﻿// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -500,7 +501,7 @@ namespace XDM.Core.Downloader.Adaptive
 #if NET35
             var buf = new byte[5 * 1024 * 1024];
 #else
-            var buf = System.Buffers.ArrayPool<byte>.Shared.Rent(5 * 1024 * 1024);
+            var buf = BufferPools.Large.Rent(5 * 1024 * 1024);
 #endif
 
             try
@@ -533,7 +534,7 @@ namespace XDM.Core.Downloader.Adaptive
             finally
             {
 #if !NET35
-                System.Buffers.ArrayPool<byte>.Shared.Return(buf);
+                BufferPools.Large.Return(buf);
 #endif
             }
         }

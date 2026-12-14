@@ -7,7 +7,12 @@ For end users: what looks different, what's smoother, what no longer crashes.
 
 ## Unreleased
 
-(nothing yet)
+### Bug fixes
+
+- **Lower memory use in a long session:** video capture no longer keeps every clip it has ever seen in memory, the temporary file each video lookup writes is deleted straight after use instead of accumulating in the system temp folder (which is RAM on many Linux systems), and the debug log caps itself at 5 MB instead of growing past 60 MB
+- **A stuck video lookup no longer hangs the app:** lookups are stopped after two minutes instead of holding a thread and a helper process indefinitely, and only two run at a time, so switching quickly between video tabs cannot pile them up
+- **Closed download windows are released:** cancelling a download or having one fail no longer leaves its progress window alive in the background; finished downloads also free their large working buffers instead of growing memory over time
+- **Smoother list with many downloads:** selecting, filtering and repainting the download list no longer redoes full-list work per row, so a batch of active downloads stays responsive
 
 ---
 

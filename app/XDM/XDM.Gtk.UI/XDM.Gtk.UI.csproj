@@ -27,6 +27,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Same heap-conservation setting as the GTK 4 frontend: return freed segments
+         under memory pressure instead of holding the LOH high-water mark -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="GtkSharp" Version="3.24.24.38" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.116" />

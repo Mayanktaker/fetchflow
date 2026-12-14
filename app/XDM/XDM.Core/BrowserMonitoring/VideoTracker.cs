@@ -1,3 +1,4 @@
+// © Mayanktaker Computers & Web Development | https://mayanktaker.com
 // © 2026 Mayanktaker | Based on XDM by subhra74 (https://github.com/subhra74/xdm)
 using System;
 using System.Collections.Generic;
@@ -17,10 +18,39 @@ namespace XDM.Core.BrowserMonitoring
 {
     public class VideoTracker : IVideoTracker
     {
+        // Oldest capture retained per list; a long browsing session used to grow these
+        // dictionaries without limit and re-serialise them on every capture
+        private const int MaxTrackedVideos = 300;
+
         private GenericOrderedDictionary<string, KeyValuePair<DualSourceHTTPDownloadInfo, StreamingVideoDisplayInfo>> ytVideoList = new();
         private GenericOrderedDictionary<string, KeyValuePair<SingleSourceHTTPDownloadInfo, StreamingVideoDisplayInfo>> videoList = new();
         private GenericOrderedDictionary<string, KeyValuePair<MultiSourceHLSDownloadInfo, StreamingVideoDisplayInfo>> hlsVideoList = new();
         private GenericOrderedDictionary<string, KeyValuePair<MultiSourceDASHDownloadInfo, StreamingVideoDisplayInfo>> dashVideoList = new();
+
+        // Drops the oldest capture once a list passes its retention cap
+        private static void Trim<T>(GenericOrderedDictionary<string, T> list)
+        {
+            while (list.Count > MaxTrackedVideos)
+            {
+                string? oldest = null;
+                foreach (var key in list.Keys)
+                {
+                    oldest = key;
+                    break;
+                }
+                if (oldest == null)
+                {
+                    return;
+                }
+                list.Remove(oldest);
+            }
+        }
+
+        // Shortens a media URL for the trace log: the signed query string on a stream
+        // URL is several KB, and one line per capture filled the log file
+        private static string ShortUrl(string? url) =>
+            string.IsNullOrEmpty(url) ? string.Empty :
+            url!.Length <= 120 ? url : url.Substring(0, 120) + "...";
 
         public event EventHandler<MediaInfoEventArgs> MediaAdded;
         public event EventHandler<MediaInfoEventArgs> MediaUpdated;
@@ -183,8 +213,9 @@ namespace XDM.Core.BrowserMonitoring
                 {
                     var id = Guid.NewGuid().ToString();
                     ytVideoList.Add(id, info);
-                    Log.Debug("Video url1: " + info.Key.Uri1);
-                    Log.Debug("Video url2: " + info.Key.Uri2);
+                    Trim(ytVideoList);
+                    Log.Debug("Video url1: " + ShortUrl(info.Key.Uri1));
+                    Log.Debug("Video url2: " + ShortUrl(info.Key.Uri2));
                     this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                     {
                         MediaInfo = new MediaInfo(id, info.Key.File, info.Value.DescriptionText,
@@ -204,7 +235,8 @@ namespace XDM.Core.BrowserMonitoring
                 {
                     var id = Guid.NewGuid().ToString();
                     videoList.Add(id, info);
-                    Log.Debug("Video url1: " + info.Key.Uri);
+                    Trim(videoList);
+                    Log.Debug("Video url1: " + ShortUrl(info.Key.Uri));
                     this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                     {
                         MediaInfo = new MediaInfo(id, info.Key.File, info.Value.DescriptionText,
@@ -224,8 +256,9 @@ namespace XDM.Core.BrowserMonitoring
                 {
                     var id = Guid.NewGuid().ToString();
                     hlsVideoList.Add(id, info);
-                    Log.Debug("Video url1: " + info.Key.VideoUri);
-                    Log.Debug("Video url2: " + info.Key.AudioUri);
+                    Trim(hlsVideoList);
+                    Log.Debug("Video url1: " + ShortUrl(info.Key.VideoUri));
+                    Log.Debug("Video url2: " + ShortUrl(info.Key.AudioUri));
                     this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                     {
                         MediaInfo = new MediaInfo(id, info.Key.File, info.Value.DescriptionText,
@@ -245,7 +278,8 @@ namespace XDM.Core.BrowserMonitoring
                 {
                     var id = Guid.NewGuid().ToString();
                     dashVideoList.Add(id, info);
-                    Log.Debug("Video url1: " + info.Key.Url);
+                    Trim(dashVideoList);
+                    Log.Debug("Video url1: " + ShortUrl(info.Key.Url));
                     this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                     {
                         MediaInfo = new MediaInfo(id, info.Key.File, info.Value.DescriptionText,
@@ -263,8 +297,9 @@ namespace XDM.Core.BrowserMonitoring
             {
                 var id = Guid.NewGuid().ToString();
                 ytVideoList.Add(id, new KeyValuePair<DualSourceHTTPDownloadInfo, StreamingVideoDisplayInfo>(info, displayInfo));
-                Log.Debug("Video url1: " + info.Uri1);
-                Log.Debug("Video url2: " + info.Uri2);
+                Trim(ytVideoList);
+                Log.Debug("Video url1: " + ShortUrl(info.Uri1));
+                Log.Debug("Video url2: " + ShortUrl(info.Uri2));
                 this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                 {
                     MediaInfo = new MediaInfo(id, info.File, displayInfo.DescriptionText,
@@ -281,7 +316,8 @@ namespace XDM.Core.BrowserMonitoring
             {
                 var id = Guid.NewGuid().ToString();
                 videoList.Add(id, new KeyValuePair<SingleSourceHTTPDownloadInfo, StreamingVideoDisplayInfo>(info, displayInfo));
-                Log.Debug("Video url1: " + info.Uri);
+                Trim(videoList);
+                Log.Debug("Video url1: " + ShortUrl(info.Uri));
                 this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                 {
                     MediaInfo = new MediaInfo(id, info.File, displayInfo.DescriptionText,
@@ -298,8 +334,9 @@ namespace XDM.Core.BrowserMonitoring
             {
                 var id = Guid.NewGuid().ToString();
                 hlsVideoList.Add(id, new KeyValuePair<MultiSourceHLSDownloadInfo, StreamingVideoDisplayInfo>(info, displayInfo));
-                Log.Debug("Video url1: " + info.VideoUri);
-                Log.Debug("Video url2: " + info.AudioUri);
+                Trim(hlsVideoList);
+                Log.Debug("Video url1: " + ShortUrl(info.VideoUri));
+                Log.Debug("Video url2: " + ShortUrl(info.AudioUri));
                 this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                 {
                     MediaInfo = new MediaInfo(id, info.File, displayInfo.DescriptionText,
@@ -317,7 +354,8 @@ namespace XDM.Core.BrowserMonitoring
                 var id = Guid.NewGuid().ToString();
                 Log.Debug("DASH video added with id: " + id);
                 dashVideoList.Add(id, new KeyValuePair<MultiSourceDASHDownloadInfo, StreamingVideoDisplayInfo>(info, displayInfo));
-                Log.Debug("Video url1: " + info.Url);
+                Trim(dashVideoList);
+                Log.Debug("Video url1: " + ShortUrl(info.Url));
                 this.MediaAdded?.Invoke(this, new MediaInfoEventArgs
                 {
                     MediaInfo = new MediaInfo(id, info.File, displayInfo.DescriptionText,

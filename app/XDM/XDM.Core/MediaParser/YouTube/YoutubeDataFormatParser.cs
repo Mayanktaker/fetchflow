@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,9 +12,14 @@ namespace XDM.Core.MediaParser.YouTube
     public class YoutubeDataFormatParser
     {
         public static KeyValuePair<List<ParsedDualUrlVideoFormat>, List<ParsedUrlVideoFormat>>
-            GetFormats(string file)
+            GetFormats(string file) => GetFormatsFromText(File.ReadAllText(file));
+
+        // Parses the format list from already-downloaded manifest text, so the caller
+        // never has to stage a temp file on disk
+        public static KeyValuePair<List<ParsedDualUrlVideoFormat>, List<ParsedUrlVideoFormat>>
+            GetFormatsFromText(string json)
         {
-            var items = JsonConvert.DeserializeObject<VideoFormatData>(File.ReadAllText(file),
+            var items = JsonConvert.DeserializeObject<VideoFormatData>(json,
                 new JsonSerializerSettings
                 {
                     MissingMemberHandling = MissingMemberHandling.Ignore

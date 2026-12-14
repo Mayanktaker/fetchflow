@@ -13,6 +13,10 @@ namespace XDM.Core.HttpServer
 {
     internal static class HttpParser
     {
+        // Largest loopback request body accepted. Blob chunks are 512 KiB; anything
+        // bigger is not this IPC protocol and is refused instead of allocated.
+        private const long MaxRequestBodyBytes = 8 * 1024 * 1024;
+
         public static string ParseRequestStatusLine(string statusLine)
         {
             try
@@ -46,7 +50,17 @@ namespace XDM.Core.HttpServer
         {
             var value = headers.FirstOrDefault(pair =>
                 pair.Key.Equals("Content-Length", StringComparison.InvariantCultureIgnoreCase)).Value?[0];
-            return Int64.Parse(value ?? "-1");
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return -1;
+            }
+            // A malformed or negative length is a broken peer, not a request: report it
+            // with the same error type the size limit uses so callers handle one shape
+            if (!long.TryParse(value, out var length) || length < 0)
+            {
+                throw new IOException($"Invalid Content-Length: {value}");
+            }
+            return length;
         }
 
         private static bool ShouldKeepAlive(Dictionary<string, List<string>> headers)
@@ -82,6 +96,12 @@ namespace XDM.Core.HttpServer
                 headers[headerName] = values;
             }
             var contentLength = ParseContentLength(headers);
+            if (contentLength > MaxRequestBodyBytes)
+            {
+                // The body is materialised in one array, so an unvalidated length is a
+                // direct large-object allocation (and a trivial loopback OOM)
+                throw new IOException($"Request body too large: {contentLength}");
+            }
             if (contentLength > 0)
             {
                 body = new byte[contentLength];

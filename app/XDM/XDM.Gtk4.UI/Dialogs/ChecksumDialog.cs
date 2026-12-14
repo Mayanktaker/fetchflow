@@ -22,6 +22,12 @@ namespace XDM.Gtk4UI.Dialogs
         private readonly string filePath;
         private CancellationTokenSource? cts;
         private ChecksumResult? currentResult;
+        // Latest hashing progress; one idle source applies it so a fast hash over a
+        // large file cannot queue thousands of GLib callbacks
+        private double pendingHashFraction;
+        private bool hashProgressQueued;
+        // Set once the dialog starts closing, so a queued idle cannot touch destroyed widgets
+        private bool closed;
 
         private readonly Label lblFileName;
         private readonly Label lblFileSize;
@@ -126,6 +132,7 @@ namespace XDM.Gtk4UI.Dialogs
             window.SetChild(rootBox);
             window.OnCloseRequest += (_, _) =>
             {
+                closed = true;
                 cts?.Cancel();
                 return false;
             };
@@ -178,9 +185,19 @@ namespace XDM.Gtk4UI.Dialogs
 
             var progress = new Progress<double>(p =>
             {
+                pendingHashFraction = p;
+                if (hashProgressQueued)
+                {
+                    return;
+                }
+                hashProgressQueued = true;
                 GLib.Functions.IdleAdd(0, () =>
                 {
-                    prgHash.Fraction = p;
+                    hashProgressQueued = false;
+                    if (!closed)
+                    {
+                        prgHash.Fraction = pendingHashFraction;
+                    }
                     return false;
                 });
             });
@@ -194,6 +211,10 @@ namespace XDM.Gtk4UI.Dialogs
 
                     GLib.Functions.IdleAdd(0, () =>
                     {
+                        if (closed)
+                        {
+                            return false;
+                        }
                         prgHash.Fraction = 1.0;
                         lblStatus.SetText("Hashing complete.");
                         txtSha256.SetText(result.Sha256);
@@ -265,6 +286,7 @@ namespace XDM.Gtk4UI.Dialogs
         // Closes the checksum dialog
         public void Close()
         {
+            closed = true;
             cts?.Cancel();
             window.Close();
         }

@@ -82,8 +82,9 @@ namespace XDM.GtkUI
         {
             column.SetCellDataFunc(renderer, new CellLayoutDataFunc((_, cell, model, iter) =>
             {
+                // IterIsSelected avoids building a TreePath object just to test the row
+                var selected = view.Selection.IterIsSelected(iter);
                 var path = model.GetPath(iter);
-                var selected = view.Selection.PathIsSelected(path);
                 var isHovered = !selected && hoveredFinishedPath != null && hoveredFinishedPath.Compare(path) == 0;
                 var isAlternate = !selected && !isHovered && path.Indices != null && path.Indices.Length > 0 && (path.Indices[0] % 2 == 1);
 
@@ -148,8 +149,9 @@ namespace XDM.GtkUI
         {
             column.SetCellDataFunc(renderer, new CellLayoutDataFunc((_, cell, model, iter) =>
             {
+                // IterIsSelected avoids building a TreePath object just to test the row
+                var selected = view.Selection.IterIsSelected(iter);
                 var path = model.GetPath(iter);
-                var selected = view.Selection.PathIsSelected(path);
                 var isHovered = !selected && hoveredInprogressPath != null && hoveredInprogressPath.Compare(path) == 0;
                 var isAlternate = !selected && !isHovered && path.Indices != null && path.Indices.Length > 0 && (path.Indices[0] % 2 == 1);
 
@@ -208,8 +210,9 @@ namespace XDM.GtkUI
         {
             column.SetCellDataFunc(renderer, new CellLayoutDataFunc((_, cell, model, iter) =>
             {
+                // IterIsSelected avoids building a TreePath object just to test the row
+                var selected = view.Selection.IterIsSelected(iter);
                 var path = model.GetPath(iter);
-                var selected = view.Selection.PathIsSelected(path);
                 var isHovered = !selected && hoveredFinishedPath != null && hoveredFinishedPath.Compare(path) == 0;
                 var isAlternate = !selected && !isHovered && path.Indices != null && path.Indices.Length > 0 && (path.Indices[0] % 2 == 1);
 
@@ -240,8 +243,9 @@ namespace XDM.GtkUI
         {
             column.SetCellDataFunc(renderer, new CellLayoutDataFunc((_, cell, model, iter) =>
             {
+                // IterIsSelected avoids building a TreePath object just to test the row
+                var selected = view.Selection.IterIsSelected(iter);
                 var path = model.GetPath(iter);
-                var selected = view.Selection.PathIsSelected(path);
                 var isHovered = !selected && hoveredInprogressPath != null && hoveredInprogressPath.Compare(path) == 0;
                 var isAlternate = !selected && !isHovered && path.Indices != null && path.Indices.Length > 0 && (path.Indices[0] % 2 == 1);
 

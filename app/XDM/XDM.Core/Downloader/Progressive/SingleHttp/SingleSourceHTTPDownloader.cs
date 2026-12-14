@@ -531,7 +531,7 @@ namespace XDM.Core.Downloader.Progressive.SingleHttp
         // Copies the part file to the target, reporting progress, then removes the temporary data
         private void CopyToTarget(string partFile, string targetFile, long totalBytes)
         {
-            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(5 * 1024 * 1024);
+            var buffer = BufferPools.Large.Rent(5 * 1024 * 1024);
             var copied = 0L;
             try
             {
@@ -561,7 +561,7 @@ namespace XDM.Core.Downloader.Progressive.SingleHttp
             }
             finally
             {
-                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+                BufferPools.Large.Return(buffer);
             }
         }
 
@@ -571,7 +571,7 @@ namespace XDM.Core.Downloader.Progressive.SingleHttp
             if (this.cancelFlag.IsCancellationRequested) return;
             EnsureFreeSpaceForCopy();
 
-            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(5 * 1024 * 1024);
+            var buffer = BufferPools.Large.Rent(5 * 1024 * 1024);
             var totalBytes = 0L;
             var outFile = state!.ConvertToMp3 ? Path.Combine(this.GetState().TempDir!, Guid.NewGuid().ToString())
                 : this.TargetFile;
@@ -647,7 +647,7 @@ namespace XDM.Core.Downloader.Progressive.SingleHttp
             }
             finally
             {
-                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+                BufferPools.Large.Return(buffer);
             }
         }
 

@@ -606,9 +606,12 @@ namespace XDM.Core
                     PlatformHelper.RunAntivirus(Config.Instance.AntiVirusExecutable, Config.Instance.AntiVirusArgs, http.TargetFile);
                 }
 
-                Helpers.RunGC();
                 ProcessNextQueuedItem();
             }
+
+            // The compacting collection pauses the runtime for tens of milliseconds and
+            // used to run inside the core lock, stalling every other download callback
+            Helpers.RunGC();
         }
 
         void DownloadFailed(object source, DownloadFailedEventArgs args)
@@ -629,9 +632,10 @@ namespace XDM.Core
                     prgWin.DownloadFailed(new ErrorDetails { Message = message });
                 }
 
-                Helpers.RunGC();
                 ProcessNextQueuedItem();
             }
+
+            Helpers.RunGC();
         }
 
         void DownloadCancelled(object source, EventArgs args)
@@ -650,9 +654,10 @@ namespace XDM.Core
                     prgWin.DownloadCancelled();
                 }
 
-                Helpers.RunGC();
                 ProcessNextQueuedItem();
             }
+
+            Helpers.RunGC();
         }
 
         void HandleProbeResult(object source, EventArgs args)

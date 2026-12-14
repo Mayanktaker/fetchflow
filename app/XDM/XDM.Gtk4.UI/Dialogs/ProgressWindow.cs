@@ -29,6 +29,8 @@ namespace XDM.Gtk4UI.Dialogs
         private readonly Button pauseButton;
         private readonly Button cancelButton;
         private string downloadId = string.Empty;
+        // Original transfer id, kept even after the core detaches the window
+        private readonly string transferId;
         private bool isPaused;
         private bool isDisposed;
 
@@ -89,6 +91,7 @@ namespace XDM.Gtk4UI.Dialogs
         public ProgressWindow(Window? parentWindow, string id)
         {
             downloadId = id;
+            transferId = id;
             uiContext = SynchronizationContext.Current;
             uiThreadId = Environment.CurrentManagedThreadId;
 
@@ -244,6 +247,12 @@ namespace XDM.Gtk4UI.Dialogs
                 window.Destroy();
             }
             catch { }
+            // Tell the core this dialog is gone. Without it the core kept a reference
+            // to a closed window for every failed or cancelled transfer.
+            if (!string.IsNullOrEmpty(transferId))
+            {
+                try { ApplicationContext.CoreService?.HideProgressWindow(transferId); } catch { }
+            }
         });
 
         // Dispatches action to GTK UI synchronization context

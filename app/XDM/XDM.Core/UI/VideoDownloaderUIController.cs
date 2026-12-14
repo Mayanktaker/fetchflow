@@ -1,4 +1,5 @@
-﻿using System;
+﻿// © Mayanktaker Computers & Web Development | https://mayanktaker.com
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -179,11 +180,12 @@ namespace XDM.Core.UI
 
         private void ProcessVideo(string url, string? browser, Action<List<YDLVideoEntry>?> callback)
         {
-            ydl = new YDLProcess
+            var ydl = new YDLProcess
             {
                 Uri = new Uri(url),
                 BrowserName = browser
             };
+            this.ydl = ydl;
             new Thread(() =>
             {
                 try
@@ -196,7 +198,16 @@ namespace XDM.Core.UI
                     Log.Debug(ex, "Error while running youtube-dl");
                     callback.Invoke(null);
                 }
-            }).Start();
+                finally
+                {
+                    // Same temp-file rule as the capture path: the lookup output is only
+                    // needed for the parse above, and /tmp is tmpfs on Fedora
+                    ydl.DeleteOutputFile();
+                }
+            })
+            {
+                IsBackground = true
+            }.Start();
         }
 
         private void DownloadSelectedItems(bool startImmediately, string? queueId)

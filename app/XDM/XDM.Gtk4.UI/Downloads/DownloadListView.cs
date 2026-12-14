@@ -51,6 +51,13 @@ namespace XDM.Gtk4UI.Downloads
         // Currently bound cell widgets, so a progress tick can refresh them in place
         private readonly Dictionary<string, RowCells> boundCells = new(StringComparer.Ordinal);
 
+        // True while the model is being rebuilt, so the selection bookkeeping below
+        // does not fire one handler per re-selected row (O(n^2) on a full reload)
+        private bool syncingSelection;
+
+        // Row status tones removed before the active one is applied
+        private static readonly string[] StatusTones = { "downloading", "stopped", "waiting", "failed" };
+
         // Root widget to pack into the window
         public Widget Root => stack;
 
@@ -256,18 +263,29 @@ namespace XDM.Gtk4UI.Downloads
         private void SyncModel()
         {
             var keep = new HashSet<string>(selectedIds, StringComparer.Ordinal);
-            selection.UnselectAll();
-            rowStore.RemoveAll();
-            foreach (var item in store.Items)
+            // Selecting rows one at a time raises selection-changed for each one; while
+            // the model is being rebuilt that is pure overhead, so the handler is
+            // suppressed and the final state is captured once below
+            syncingSelection = true;
+            try
             {
-                rowStore.Append(StringObject.New(item.Id));
-            }
-            for (uint i = 0; i < (uint)store.Count; i++)
-            {
-                if (keep.Contains(store.Items[(int)i].Id))
+                selection.UnselectAll();
+                rowStore.RemoveAll();
+                foreach (var item in store.Items)
                 {
-                    selection.SelectItem(i, false);
+                    rowStore.Append(StringObject.New(item.Id));
                 }
+                for (uint i = 0; i < (uint)store.Count; i++)
+                {
+                    if (keep.Contains(store.Items[(int)i].Id))
+                    {
+                        selection.SelectItem(i, false);
+                    }
+                }
+            }
+            finally
+            {
+                syncingSelection = false;
             }
 
             CaptureSelection();
@@ -280,17 +298,25 @@ namespace XDM.Gtk4UI.Downloads
         // views' saved selections untouched
         private void ApplySelection(HashSet<string> ids)
         {
-            selection.UnselectAll();
-            foreach (var item in store.Items)
+            syncingSelection = true;
+            try
             {
-                selectedIds.Remove(item.Id);
-            }
-            for (uint i = 0; i < (uint)store.Count; i++)
-            {
-                if (ids.Contains(store.Items[(int)i].Id))
+                selection.UnselectAll();
+                foreach (var item in store.Items)
                 {
-                    selection.SelectItem(i, false);
+                    selectedIds.Remove(item.Id);
                 }
+                for (uint i = 0; i < (uint)store.Count; i++)
+                {
+                    if (ids.Contains(store.Items[(int)i].Id))
+                    {
+                        selection.SelectItem(i, false);
+                    }
+                }
+            }
+            finally
+            {
+                syncingSelection = false;
             }
 
             CaptureSelection();
@@ -300,6 +326,10 @@ namespace XDM.Gtk4UI.Downloads
         // Recomputes the id set from the model and notifies listeners
         private void OnSelectionChanged()
         {
+            if (syncingSelection)
+            {
+                return;
+            }
             CaptureSelection();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -617,16 +647,12 @@ namespace XDM.Gtk4UI.Downloads
             }
             cells.Percent?.SetText($"{row.RawProgress}%");
             // The pill already names the state, so this line carries live numbers only
-            var live = new List<string>(2);
-            if (!string.IsNullOrWhiteSpace(row.DownloadSpeed))
-            {
-                live.Add(row.DownloadSpeed);
-            }
-            if (!string.IsNullOrWhiteSpace(row.ETA))
-            {
-                live.Add(row.ETA);
-            }
-            cells.SpeedEta?.SetText(string.Join(" · ", live));
+            var speedText = row.DownloadSpeed;
+            var etaText = row.ETA;
+            var live = string.IsNullOrWhiteSpace(speedText)
+                ? (string.IsNullOrWhiteSpace(etaText) ? string.Empty : etaText)
+                : (string.IsNullOrWhiteSpace(etaText) ? speedText : speedText + " · " + etaText);
+            cells.SpeedEta?.SetText(live);
         }
 
         // Selects one row and runs its core action, so the shared handlers apply
@@ -757,7 +783,7 @@ namespace XDM.Gtk4UI.Downloads
         // Maps the transfer state to one pill caption and tone
         private static void BindStatusPill(Label pill, DownloadItem row)
         {
-            foreach (var cssTone in new[] { "downloading", "stopped", "waiting", "failed" })
+            foreach (var cssTone in StatusTones)
             {
                 pill.RemoveCssClass(cssTone);
             }
